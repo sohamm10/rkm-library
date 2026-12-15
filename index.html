@@ -6,8 +6,28 @@
 <meta name="referrer" content="no-referrer">
 <title>RKM Library</title>
 <style>
-:root{color-scheme:light dark;--bg:#f5f7f7;--card:#fff;--ink:#14282b;--mute:#566b6e;--line:#d7dfdf;--accent:#0b6269;--on:#fff;--tint:#deecec}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1819;--card:#162425;--ink:#e6efee;--mute:#9bb0b1;--line:#2a3c3d;--accent:#78c9cb;--on:#082022;--tint:#1d3435}}
+:root,[data-sw=auto]{color-scheme:light dark;--bg:#f5f7f7;--card:#fff;--ink:#14282b;--mute:#566b6e;--line:#d7dfdf;--accent:#0b6269;--on:#fff;--tint:#deecec}
+@media(prefers-color-scheme:dark){:root,[data-sw=auto]{--bg:#0e1819;--card:#162425;--ink:#e6efee;--mute:#9bb0b1;--line:#2a3c3d;--accent:#78c9cb;--on:#082022;--tint:#1d3435}}
+:root[data-theme=himalayan-dawn],[data-sw=himalayan-dawn]{color-scheme:light;--bg:#fdf3f0;--card:#ffffff;--ink:#3b1f2b;--mute:#7a5763;--line:#efd9d6;--accent:#b0384f;--on:#ffffff;--tint:#fbe1df}
+:root[data-theme=lotus-pond],[data-sw=lotus-pond]{color-scheme:light;--bg:#f2f7f1;--card:#ffffff;--ink:#1d3327;--mute:#54695c;--line:#d3e0d3;--accent:#a82e68;--on:#ffffff;--tint:#f6e1ea}
+:root[data-theme=ganga-morning],[data-sw=ganga-morning]{color-scheme:light;--bg:#eef6fb;--card:#ffffff;--ink:#12304a;--mute:#4c677d;--line:#cfe0ec;--accent:#0f659c;--on:#ffffff;--tint:#d8eaf6}
+:root[data-theme=sandalwood],[data-sw=sandalwood]{color-scheme:light;--bg:#f7f0e4;--card:#fffaf1;--ink:#3a2917;--mute:#705b43;--line:#e2d3bb;--accent:#8a4b12;--on:#ffffff;--tint:#f0dfc3}
+:root[data-theme=jasmine],[data-sw=jasmine]{color-scheme:light;--bg:#fbfbf3;--card:#ffffff;--ink:#2b3018;--mute:#626949;--line:#e2e4cd;--accent:#586b0c;--on:#ffffff;--tint:#edf1d3}
+:root[data-theme=lavender-field],[data-sw=lavender-field]{color-scheme:light;--bg:#f6f3fc;--card:#ffffff;--ink:#2b2145;--mute:#655b80;--line:#ded6ee;--accent:#6940b5;--on:#ffffff;--tint:#e8dff8}
+:root[data-theme=mint-leaf],[data-sw=mint-leaf]{color-scheme:light;--bg:#effaf5;--card:#ffffff;--ink:#0f3328;--mute:#4b6c60;--line:#cbe5da;--accent:#08705a;--on:#ffffff;--tint:#d3f0e5}
+:root[data-theme=peacock-day],[data-sw=peacock-day]{color-scheme:light;--bg:#ecf8f9;--card:#ffffff;--ink:#0b2f3d;--mute:#47666f;--line:#c5e1e4;--accent:#006a78;--on:#ffffff;--tint:#cdecee}
+:root[data-theme=marigold],[data-sw=marigold]{color-scheme:light;--bg:#fff8e1;--card:#fffdf5;--ink:#3a2a00;--mute:#6f5d2b;--line:#ecdda8;--accent:#8f5200;--on:#ffffff;--tint:#ffe9a8}
+:root[data-theme=pearl-grey],[data-sw=pearl-grey]{color-scheme:light;--bg:#f3f4f6;--card:#ffffff;--ink:#1c2230;--mute:#5a6274;--line:#d9dce3;--accent:#39508f;--on:#ffffff;--tint:#e0e5f3}
+:root[data-theme=midnight-indigo],[data-sw=midnight-indigo]{color-scheme:dark;--bg:#0f1230;--card:#191d42;--ink:#e9eaff;--mute:#a5a9d6;--line:#2d3263;--accent:#a9b1ff;--on:#10133a;--tint:#262b5c}
+:root[data-theme=temple-lamp],[data-sw=temple-lamp]{color-scheme:dark;--bg:#1c110b;--card:#2a1b12;--ink:#fbeadb;--mute:#c3a58f;--line:#46301f;--accent:#ffb454;--on:#2a1600;--tint:#40291a}
+:root[data-theme=deep-forest],[data-sw=deep-forest]{color-scheme:dark;--bg:#0c1a12;--card:#14271c;--ink:#e2f2e6;--mute:#98b6a2;--line:#264232;--accent:#8fdc9f;--on:#06200f;--tint:#1d3a29}
+:root[data-theme=ochre-robe],[data-sw=ochre-robe]{color-scheme:dark;--bg:#24120a;--card:#341c10;--ink:#ffe9d9;--mute:#d0a78e;--line:#52301f;--accent:#ff9a5c;--on:#2c1000;--tint:#4a2817}
+:root[data-theme=peacock-night],[data-sw=peacock-night]{color-scheme:dark;--bg:#04181f;--card:#0a262f;--ink:#def4f6;--mute:#8fb6bd;--line:#17404b;--accent:#4fd8d0;--on:#00211f;--tint:#103a44}
+:root[data-theme=royal-plum],[data-sw=royal-plum]{color-scheme:dark;--bg:#1d0d22;--card:#2c1633;--ink:#f7e6fa;--mute:#c2a0ca;--line:#482a52;--accent:#eb9bf5;--on:#30063a;--tint:#41214b}
+:root[data-theme=crimson-dusk],[data-sw=crimson-dusk]{color-scheme:dark;--bg:#1f0b10;--card:#30131a;--ink:#ffe5e8;--mute:#cf9fa8;--line:#50232d;--accent:#ff8f9f;--on:#3a0410;--tint:#471d27}
+:root[data-theme=starlight],[data-sw=starlight]{color-scheme:dark;--bg:#0b0d12;--card:#151922;--ink:#eceff5;--mute:#9ea6b6;--line:#2a303d;--accent:#ffd76e;--on:#2a2000;--tint:#262a33}
+:root[data-theme=ocean-depth],[data-sw=ocean-depth]{color-scheme:dark;--bg:#061427;--card:#0d2038;--ink:#e0edff;--mute:#93acce;--line:#1d3a5c;--accent:#6cbcff;--on:#00203d;--tint:#153050}
+:root[data-theme=kaveri-stone],[data-sw=kaveri-stone]{color-scheme:dark;--bg:#1b1d1c;--card:#272a28;--ink:#efefe9;--mute:#acb0a8;--line:#3d423e;--accent:#c9d67a;--on:#1e2400;--tint:#363b31}
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:370px}
 main,header,footer,.bar{max-width:900px;margin:auto;padding-left:16px;padding-right:16px}
@@ -35,10 +55,19 @@ iframe{width:100%;height:200px;margin:6px 0;display:block;border:0;border-radius
 @media(max-width:560px){.filters{grid-template-columns:1fr 1fr}#c{grid-column:1/-1}}
 .ctl{display:flex;gap:6px}.ctl>*{flex:1;min-width:0;height:44px;padding:0 4px;border:1px solid var(--line);border-radius:8px;font-size:.875rem}
 .ctl a{display:grid;place-items:center;text-decoration:none}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+dialog{width:min(640px,calc(100% - 24px));max-height:85vh;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:#0009}dialog h2{font:600 1.35rem Georgia,serif;margin:0}
+#themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
+.sw{min-height:76px;padding:10px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;font-size:.875rem}
+.sw[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 0 0 3px var(--accent)}
+.sw i{display:flex;height:22px;margin-bottom:8px;border-radius:4px;overflow:hidden}.sw i *{flex:1}
 </style>
+<script>try{const t=JSON.parse(localStorage.getItem('rkm.theme'));if(t)document.documentElement.dataset.theme=t}catch{}</script>
 </head>
 <body>
-<header><h1>RKM Library</h1><p>Talks, chants and songs from Advaita Ashrama</p></header>
+<header class="top"><div><h1>RKM Library</h1><p>Talks, chants and songs from Advaita Ashrama</p></div><button class="chip" id="themeBtn">Themes</button></header>
+<dialog id="dlg" aria-labelledby="dt"><div class="tools"><h2 id="dt">Choose a theme</h2><button class="chip" id="dx">Done</button></div><div id="themes"></div></dialog>
 <main>
 <div class="filters">
 <input id="q" type="search" placeholder="Search title or artist" aria-label="Search title or artist">
@@ -95,6 +124,15 @@ function step(d){
 $('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
 $('shuf').onclick=e=>{shuffle=!shuffle;e.currentTarget.setAttribute('aria-pressed',shuffle)};
 $('favs').onclick=e=>{onlyFav=!onlyFav;e.currentTarget.setAttribute('aria-pressed',onlyFav);render()};
+const THEMES=["Himalayan Dawn", "Lotus Pond", "Ganga Morning", "Sandalwood", "Jasmine", "Lavender Field", "Mint Leaf", "Peacock Day", "Marigold", "Pearl Grey", "Midnight Indigo", "Temple Lamp", "Deep Forest", "Ochre Robe", "Peacock Night", "Royal Plum", "Crimson Dusk", "Starlight", "Ocean Depth", "Kaveri Stone"];
+function setTheme(k){if(k)document.documentElement.dataset.theme=k;else delete document.documentElement.dataset.theme;store('rkm.theme',k);for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.sw===(k||'auto'))}
+$('themes').append(...['Match my device',...THEMES].map((n,i)=>{
+  const k=i?n.toLowerCase().replaceAll(' ','-'):'',b=el('button','sw'),s=el('i');b.dataset.sw=k||'auto';s.setAttribute('aria-hidden','true');
+  for(const v of ['accent','tint','card','ink']){const x=el('span');x.style.background=`var(--${v})`;s.append(x)}
+  b.append(s,n);b.onclick=()=>setTheme(k);return b}));
+setTheme(document.documentElement.dataset.theme||'');
+$('themeBtn').onclick=()=>$('dlg').showModal();$('dx').onclick=()=>$('dlg').close();
+$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
 fill('c','c','All categories');fill('a','a','All artists');fill('l','l','All languages');
 $('q').oninput=render;['c','a','l'].forEach(i=>$(i).onchange=render);render();
 </script>
