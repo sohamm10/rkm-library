@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>RKM Library</title>
+<style>
+:root{color-scheme:light dark;--bg:#f5f7f7;--card:#fff;--ink:#14282b;--mute:#566b6e;--line:#d7dfdf;--accent:#0b6269;--on:#fff;--tint:#deecec}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1819;--card:#162425;--ink:#e6efee;--mute:#9bb0b1;--line:#2a3c3d;--accent:#78c9cb;--on:#082022;--tint:#1d3435}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:370px}
+main,header,footer,.bar{max-width:900px;margin:auto;padding-left:16px;padding-right:16px}
+header{padding-top:28px}h1{font:600 2rem/1.15 Georgia,serif;margin:0 0 4px}
+p{margin:0;color:var(--mute)}a{color:var(--accent)}
+.filters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 10px}
+#q{grid-column:1/-1}
+input[type=search],select{width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tools{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
+.chip{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px}
+[aria-pressed=true]{background:var(--tint);color:var(--accent)}
+ul{list-style:none;margin:8px 0;padding:0;border-top:1px solid var(--line)}
+li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
+li.on{background:var(--tint)}
+.play{flex:1;min-width:0;text-align:left;padding:10px 8px;display:grid;grid-template-columns:1fr auto;column-gap:12px}
+.play b{font-weight:600;overflow-wrap:anywhere}.play small{grid-column:1;color:var(--mute)}
+.play span{grid-row:1;grid-column:2;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
+.fav{width:44px;height:48px;font-size:20px;color:var(--mute)}.fav[aria-pressed=true]{background:none;color:var(--accent)}
+.empty{padding:32px 8px}footer{padding-top:20px;font-size:.875rem}
+#player{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+#now{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#msg{font-size:.875rem;min-height:1.3em}
+iframe{width:100%;height:200px;margin:6px 0;display:block;border:0;border-radius:8px;background:#000}
+@media(max-width:560px){.filters{grid-template-columns:1fr 1fr}#c{grid-column:1/-1}}
+.ctl{display:flex;gap:6px}.ctl>*{flex:1;min-width:0;height:44px;padding:0 4px;border:1px solid var(--line);border-radius:8px;font-size:.875rem}
+.ctl a{display:grid;place-items:center;text-decoration:none}
+</style>
+</head>
+<body>
+<header><h1>RKM Library</h1><p>Talks, chants and songs from Advaita Ashrama</p></header>
+<main>
+<div class="filters">
+<input id="q" type="search" placeholder="Search title or artist" aria-label="Search title or artist">
+<select id="c" aria-label="Category"></select><select id="a" aria-label="Artist"></select><select id="l" aria-label="Language"></select>
+</div>
+<div class="tools"><p id="count" role="status"></p><button class="chip" id="favs" aria-pressed="false">Favourites</button></div>
+<ul id="list"></ul><p class="empty" id="empty" hidden>No tracks match. Try clearing the search or filters.</p>
+</main>
+<footer><p>Recordings are published by <a href="https://advaitaashrama.org/all-audio-downloads/">Advaita Ashrama</a> and stream from its Google Drive links. Rights remain with the publisher and artists.</p></footer>
+<section id="player" aria-label="Player" hidden><div class="bar">
+<div id="now"></div><p id="msg" role="status"></p>
+<iframe id="fr" title="Google Drive audio player" allow="autoplay; encrypted-media" allowfullscreen></iframe>
+<div class="ctl"><button id="prev">Previous</button><button id="next">Next</button><button id="shuf" aria-pressed="false">Shuffle</button>
+<a id="open" target="_blank" rel="noopener">Drive ↗</a></div>
+</div></section>
+<script src="tracks.js"></script>
+<script>
+const $=i=>document.getElementById(i),T=window.TRACKS||[];
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const fav=new Set(load('rkm.fav',[]));
+let view=[],queue=[],cur=null,onlyFav=false,shuffle=false,hist=[];
+const dur=d=>{const m=/^(\d+):(\d+)$/.exec(d);return !m?d:+m[1]?`${+m[1]} h ${+m[2]} min`:`${+m[2]} min`};
+function fill(id,key,label){
+  const n={};T.forEach(t=>{if(t[key])n[t[key]]=(n[t[key]]||0)+1});
+  $(id).append(new Option(label,''),...Object.keys(n).sort((x,y)=>x.localeCompare(y)).map(k=>new Option(`${k} (${n[k]})`,k)));
+}
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function mark(){for(const li of $('list').children)li.classList.toggle('on',!!cur&&li.dataset.id===cur.id)}
+function render(){
+  const w=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),c=$('c').value,a=$('a').value,l=$('l').value;
+  view=T.filter(t=>(!c||t.c===c)&&(!a||t.a===a)&&(!l||t.l===l)&&(!onlyFav||fav.has(t.id))&&w.every(x=>(t.t+' '+t.a+' '+t.c).toLowerCase().includes(x)));
+  $('list').replaceChildren(...view.map(t=>{
+    const li=el('li'),p=el('button','play'),f=el('button','fav');li.dataset.id=t.id;
+    p.append(el('b','',t.t),el('span','',dur(t.d)),el('small','',[t.a,t.c,t.l].filter(Boolean).join(' · ')));
+    p.onclick=()=>{queue=view.slice();hist=[];play(t)};
+    const sync=()=>{const on=fav.has(t.id);f.textContent=on?'★':'☆';f.setAttribute('aria-pressed',on)};
+    f.setAttribute('aria-label','Favourite '+t.t);sync();
+    f.onclick=()=>{fav.has(t.id)?fav.delete(t.id):fav.add(t.id);store('rkm.fav',[...fav]);onlyFav?render():sync()};
+    li.append(p,f);return li}));
+  $('count').textContent=`${view.length} of ${T.length} tracks`;$('empty').hidden=!!view.length;mark();
+}
+function play(t,back){
+  if(cur&&!back)hist.push(cur);cur=t;$('player').hidden=false;$('now').textContent=t.t;$('msg').textContent=[t.a,'Loading can take a moment'].filter(Boolean).join(' · ');
+  const o=$('fr'),f=o.cloneNode();f.src=`https://drive.google.com/file/d/${t.id}/preview`;o.replaceWith(f);$('open').href=`https://drive.google.com/file/d/${t.id}/view`;mark();
+}
+function step(d){
+  if(!cur||!queue.length)return;
+  if(d<0&&hist.length)return play(hist.pop(),true);
+  const i=queue.indexOf(cur);let j=i+d;
+  if(shuffle&&d>0&&queue.length>1)do j=Math.floor(Math.random()*queue.length);while(j===i);
+  if(queue[j])play(queue[j],d<0);
+}
+$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
+$('shuf').onclick=e=>{shuffle=!shuffle;e.currentTarget.setAttribute('aria-pressed',shuffle)};
+$('favs').onclick=e=>{onlyFav=!onlyFav;e.currentTarget.setAttribute('aria-pressed',onlyFav);render()};
+fill('c','c','All categories');fill('a','a','All artists');fill('l','l','All languages');
+$('q').oninput=render;['c','a','l'].forEach(i=>$(i).onchange=render);render();
+</script>
+</body>
+</html>
