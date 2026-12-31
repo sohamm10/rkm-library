@@ -927,6 +927,28 @@ def run_stage2_whisper_asr(
                             raw_cues.append(Cue(start=float(seg.start), end=float(seg.end), text=txt))
                     cues = filter_cues(raw_cues, is_song=is_song)
 
+                    # Fallback for musical/choral songs where batched VAD or strict thresholds dropped all cues
+                    if not cues and w_batched is not None:
+                        segments, info = w_model.transcribe(
+                            audio_np,
+                            language=req_lang,
+                            beam_size=beam_size,
+                            condition_on_previous_text=False,
+                            vad_filter=False,
+                            initial_prompt=prompt,
+                            no_speech_threshold=0.95,
+                            compression_ratio_threshold=2.6,
+                            log_prob_threshold=-2.0,
+                        )
+                        detected_lang = req_lang or getattr(info, "language", None) or detected_lang
+                        item["detected_lang"] = detected_lang
+                        raw_cues = [
+                            Cue(start=float(seg.start), end=float(seg.end), text=seg.text.strip())
+                            for seg in segments
+                            if seg.text.strip()
+                        ]
+                        cues = filter_cues(raw_cues, is_song=is_song)
+
                     if not cues:
                         item["failed"] = "no cues detected"
                         with print_lock:
