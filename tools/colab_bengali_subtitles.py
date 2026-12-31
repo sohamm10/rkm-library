@@ -708,19 +708,59 @@ def preload_cuda12_libs() -> None:
                     pass
 
 
-def load_whisper_model(model_name: str = WHISPER_MODEL, compute_type: str = WHISPER_COMPUTE_TYPE):
+def detect_gpu_profile() -> Tuple[str, int]:
+    """Return (recommended_compute_type, recommended_asr_batch_size) based on GPU VRAM."""
+    if not has_cuda():
+        return ("int8", 1)
+    try:
+        import torch
+
+        vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
+        if vram_gb >= 36:      # A100 40/80 GB
+            return ("float16", 48)
+        if vram_gb >= 20:      # L4 24 GB / A10G
+            return ("float16", 24)
+        if vram_gb >= 12:      # T4 16 GB / P100
+            return ("int8_float16", 16)
+        return ("int8_float16", 8)
+    except Exception:
+        return (WHISPER_COMPUTE_TYPE, 16)
+
+
+def load_whisper_model(
+    model_name: str = WHISPER_MODEL,
+    compute_type: str = "",
+    asr_batch_size: int = 0,
+):
     if has_cuda():
         preload_cuda12_libs()
     from faster_whisper import WhisperModel
 
+    auto_compute, auto_batch = detect_gpu_profile()
+    ct = compute_type or auto_compute
+    bs = asr_batch_size if asr_batch_size > 0 else auto_batch
+
     if has_cuda():
-        print(f"Loading faster-whisper '{model_name}' on CUDA ({compute_type})...", flush=True)
-        model = WhisperModel(model_name, device="cuda", compute_type=compute_type)
+        print(f"Loading faster-whisper '{model_name}' on CUDA ({ct}, batch_size={bs})...", flush=True)
+        model = WhisperModel(model_name, device="cuda", compute_type=ct)
     else:
         print(f"Loading faster-whisper '{model_name}' on CPU (int8)...", flush=True)
         model = WhisperModel(model_name, device="cpu", compute_type="int8")
+        bs = 1
+
+    batched = None
+    if bs > 1:
+        try:
+            from faster_whisper import BatchedInferencePipeline
+
+            batched = BatchedInferencePipeline(model=model)
+            print(f"BatchedInferencePipeline enabled (batch_size={bs}).", flush=True)
+        except Exception as e:
+            print(f"BatchedInferencePipeline unavailable ({e}); using sequential transcribe.", flush=True)
+            bs = 1
+
     print_gpu_status("Whisper loaded")
-    return model
+    return model, batched, bs
 
 
 def load_audio_16k_mono(path: Path):
@@ -756,15 +796,21 @@ def run_stage2_whisper_asr(
     drive_root: Path,
     use_llm_cleanup: bool = USE_LLM_CLEANUP,
     whisper_model_name: str = WHISPER_MODEL,
+    beam_size: int = WHISPER_BEAM_SIZE,
+    asr_batch_size: int = 0,
 ) -> None:
-    """Stage 2: Transcribe pending tracks with faster-whisper large-v3, then free VRAM."""
+    """Stage 2: Transcribe pending tracks with faster-whisper (batched on GPU), then free VRAM."""
     need_asr = [item for item in batch_items if not item["has_raw_vtt"]]
     if not need_asr:
         print("Stage 2 (Whisper ASR): all tracks in this batch already have raw VTTs.", flush=True)
         return
 
-    print(f"\n=== Stage 2: Multi-Language ASR (faster-whisper {whisper_model_name}) for {len(need_asr)} track(s) ===", flush=True)
-    model = load_whisper_model(whisper_model_name, WHISPER_COMPUTE_TYPE)
+    print(
+        f"\n=== Stage 2: Multi-Language ASR (faster-whisper {whisper_model_name}, beam={beam_size}) "
+        f"for {len(need_asr)} track(s) ===",
+        flush=True,
+    )
+    model, batched, bs = load_whisper_model(whisper_model_name, asr_batch_size=asr_batch_size)
     try:
         for idx, item in enumerate(need_asr, 1):
             t = item["track"]
@@ -774,23 +820,36 @@ def run_stage2_whisper_asr(
             prompt = initial_prompt_for_language(req_lang)
             print(
                 f"  [Whisper {idx}/{len(need_asr)}] #{t['n']:03d} {t['t']} "
-                f"| lang={req_lang or 'auto'} | {'song, vad=False' if is_song else 'talk, vad=True'}",
+                f"| lang={req_lang or 'auto'} | {'song' if is_song else 'talk'} | batch={bs}",
                 flush=True,
             )
             t0 = time.time()
             try:
                 audio_np = load_audio_16k_mono(asr_input)
-                segments, info = model.transcribe(
-                    audio_np,
-                    language=req_lang,
-                    beam_size=WHISPER_BEAM_SIZE,
-                    condition_on_previous_text=False,
-                    vad_filter=not is_song,
-                    initial_prompt=prompt,
-                    no_speech_threshold=0.6,
-                    compression_ratio_threshold=2.4,
-                    log_prob_threshold=-1.0,
-                )
+                if batched is not None and bs > 1:
+                    segments, info = batched.transcribe(
+                        audio_np,
+                        batch_size=bs,
+                        language=req_lang,
+                        beam_size=beam_size,
+                        vad_filter=not is_song,
+                        initial_prompt=prompt,
+                        no_speech_threshold=0.6,
+                        compression_ratio_threshold=2.4,
+                        log_prob_threshold=-1.0,
+                    )
+                else:
+                    segments, info = model.transcribe(
+                        audio_np,
+                        language=req_lang,
+                        beam_size=beam_size,
+                        condition_on_previous_text=False,
+                        vad_filter=not is_song,
+                        initial_prompt=prompt,
+                        no_speech_threshold=0.6,
+                        compression_ratio_threshold=2.4,
+                        log_prob_threshold=-1.0,
+                    )
                 detected_lang = req_lang or getattr(info, "language", None) or "unknown"
                 item["detected_lang"] = detected_lang
 
@@ -1053,11 +1112,14 @@ def run_pipeline(
     separate_vocals: bool = SEPARATE_VOCALS,
     use_llm_cleanup: bool = USE_LLM_CLEANUP,
     whisper_model: str = WHISPER_MODEL,
+    beam_size: int = WHISPER_BEAM_SIZE,
+    asr_batch_size: int = 0,
     llm_model: str = LLM_MODEL,
     llm_chunk_size: int = LLM_CHUNK_SIZE,
     stage_batch_size: int = STAGE_BATCH_SIZE,
     overwrite: bool = False,
     drive_api_key: str = "",
+    shard: str = "",
 ) -> dict:
     """Run the full resumable 3-stage pipeline in memory-safe batches."""
     mount_google_drive(DRIVE_MOUNT_POINT)
@@ -1073,13 +1135,25 @@ def run_pipeline(
         scope=scope,
         categories=categories,
         match=match,
-        limit=limit,
+        limit=0 if shard else limit,
         overwrite=overwrite,
     )
 
+    if shard:
+        m = re.fullmatch(r"(\d+)/(\d+)", shard.strip())
+        if not m:
+            raise ValueError(f"Invalid --shard '{shard}'; expected format K/N like 1/3")
+        k, n = int(m.group(1)), int(m.group(2))
+        if not (1 <= k <= n):
+            raise ValueError(f"Invalid --shard '{shard}'; K must be between 1 and N")
+        pending = [t for i, t in enumerate(pending) if i % n == (k - 1)]
+        if limit and limit > 0:
+            pending = pending[:limit]
+
     print(
         f"\nTrack selection | scope='{scope}' | total in scope={total_in_scope} | "
-        f"already done={already_done} | pending={len(pending)}",
+        f"already done={already_done} | pending={len(pending)}"
+        + (f" | shard={shard}" if shard else ""),
         flush=True,
     )
     if not pending:
@@ -1148,6 +1222,8 @@ def run_pipeline(
             drive_root=drive_root,
             use_llm_cleanup=use_llm_cleanup,
             whisper_model_name=whisper_model,
+            beam_size=beam_size,
+            asr_batch_size=asr_batch_size,
         )
         run_stage3_llm_cleanup(
             batch_items,
@@ -1227,12 +1303,16 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     p.add_argument("--match", default=MATCH, help="Substring filter on title, artist, category, language, or ID")
     p.add_argument("--limit", type=int, default=LIMIT, help="Max pending tracks to process (0 = all)")
+    p.add_argument("--fast", action="store_true", help="10x+ faster preset: large-v3-turbo, batched GPU inference, beam=1, skip Demucs & LLM cleanup")
     p.add_argument("--no-separate-vocals", action="store_true", help="Disable Stage 1 Demucs vocal separation for songs")
     p.add_argument("--no-llm-cleanup", action="store_true", help="Disable Stage 3 4-bit Qwen2.5-7B-Instruct cleanup")
-    p.add_argument("--whisper-model", default=WHISPER_MODEL, help="faster-whisper model name (default: large-v3)")
+    p.add_argument("--whisper-model", default="", help="faster-whisper model name (default: large-v3, or large-v3-turbo with --fast)")
+    p.add_argument("--beam-size", type=int, default=0, help="Whisper beam size (default: 5, or 1 with --fast)")
+    p.add_argument("--asr-batch-size", type=int, default=0, help="Batched Whisper GPU batch size (0 = auto: 16 on T4, 24 on L4, 48 on A100)")
     p.add_argument("--llm-model", default=LLM_MODEL, help="HuggingFace 4-bit LLM model (default: Qwen/Qwen2.5-7B-Instruct)")
     p.add_argument("--llm-chunk-size", type=int, default=LLM_CHUNK_SIZE, help="Cues per LLM prompt chunk")
     p.add_argument("--batch-size", type=int, default=STAGE_BATCH_SIZE, help="Tracks per staged batch")
+    p.add_argument("--shard", default="", help="Parallel multi-GPU shard K/N (e.g. 1/3, 2/3, 3/3)")
     p.add_argument("--overwrite", action="store_true", help="Regenerate even if <track_id>.vtt already exists")
     p.add_argument("--drive-api-key", default="", help="Optional Google Drive API key for audio download fallback")
     return p
@@ -1240,6 +1320,10 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_arg_parser().parse_args()
+    whisper_model = args.whisper_model or ("large-v3-turbo" if args.fast else WHISPER_MODEL)
+    beam_size = args.beam_size if args.beam_size > 0 else (1 if args.fast else WHISPER_BEAM_SIZE)
+    separate_vocals = False if (args.fast or args.no_separate_vocals) else True
+    use_llm_cleanup = False if (args.fast or args.no_llm_cleanup) else True
     run_pipeline(
         drive_root=Path(args.drive_root),
         work_dir=Path(args.work_dir),
@@ -1247,14 +1331,17 @@ def main() -> None:
         categories=args.categories,
         match=args.match,
         limit=args.limit,
-        separate_vocals=not args.no_separate_vocals,
-        use_llm_cleanup=not args.no_llm_cleanup,
-        whisper_model=args.whisper_model,
+        separate_vocals=separate_vocals,
+        use_llm_cleanup=use_llm_cleanup,
+        whisper_model=whisper_model,
+        beam_size=beam_size,
+        asr_batch_size=args.asr_batch_size,
         llm_model=args.llm_model,
         llm_chunk_size=args.llm_chunk_size,
         stage_batch_size=args.batch_size,
         overwrite=args.overwrite,
         drive_api_key=args.drive_api_key,
+        shard=args.shard,
     )
 
 
