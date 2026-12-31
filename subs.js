@@ -1,14 +1,15 @@
 /* Subtitles. Off until the listener turns them on.
    1. If subs/<recording id>.vtt exists (made with tools/make_subtitles.py), it is shown.
-   2. If not, the recording is in English, and the listener agrees, their own device writes subtitles while the recording plays:
+   2. Otherwise, if a Drive API key is set, the category's subtitles folder on Google Drive (from subs/drive_folders.json) is checked for a .vtt file.
+   3. If not, the recording is in English, and the listener agrees, their own device writes subtitles while the recording plays:
       a small piece of the MP3 is fetched, decoded, and given to a Whisper speech model in subworker.js.
       Tried on Bengali songs, that model writes nonsense, so other languages need a prepared file. */
 (()=>{
 'use strict';
 const{au,h,toast,KEY,clock,cur,mode}=window.RKM,$=i=>document.getElementById(i);
-const PIECE=28,AHEAD=150,model='base';
+const PIECE=28,AHEAD=150,model='base',driveCache=new Map;
 let on=getPref('subs',false),agreed=getPref('subsAuto',false);
-let track=null,cues=[],done=[],ready=false,failed='',busy=false,note='',index=null,token=0,active=-1,held=0,took=0,worker=null,wait=null,hdr=null;
+let track=null,cues=[],done=[],ready=false,failed='',busy=false,note='',index=null,driveFolders=null,token=0,active=-1,held=0,took=0,worker=null,wait=null,hdr=null;
 const open=()=>$('deck').classList.contains('open');
 const lang=t=>getPref('subsLang',{})[t.id]||t.l||(/^(Songs|Cultural Program)$/.test(t.c)?'Bengali':/Ramacharitmanas/.test(t.c)?'Hindi':'English');
 const canWrite=t=>lang(t)==='English';
@@ -18,12 +19,29 @@ const say=s=>{note=s;$('subMsg').textContent=s};
 /* ---------- Files ---------- */
 const sec=s=>s.split(':').reduce((a,x)=>a*60+parseFloat(x.replace(',','.')),0);
 const parse=v=>v.replace(/\r/g,'').split(/\n\n+/).map(b=>{const m=/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/.exec(b);return m&&{a:sec(m[1]),b:sec(m[2]),x:m[3].replace(/<[^>]+>/g,'').replace(/\n/g,' ').trim()}}).filter(c=>c&&c.x);
+async function driveFiles(fid){
+  if(driveCache.has(fid))return driveCache.get(fid);
+  const m=new Map,q=encodeURIComponent(`'${fid}' in parents and trashed=false`),k=encodeURIComponent(KEY);let page='';
+  try{
+    do{
+      const r=await fetch(`https://www.googleapis.com/drive/v3/files?q=${q}&fields=files(id,name),nextPageToken&pageSize=1000&key=${k}${page?`&pageToken=${encodeURIComponent(page)}`:''}`);
+      if(!r.ok)return null;const d=await r.json();
+      for(const f of d.files||[])if(f.name?.endsWith('.vtt'))m.set(f.name.slice(0,-4),f.id);
+      page=d.nextPageToken||'';
+    }while(page);
+    driveCache.set(fid,m);return m;
+  }catch{return null}}
 
 async function load(){
   const t=cur();if(!t||!on||!open()||t===track&&!failed)return;
   const me=++token;track=t;cues=[];done=[];ready=false;failed='';hdr=null;took=0;active=-1;say('');draw();
   index??=await fetch('subs/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]);if(me!==token)return;
   if(index.includes(t.id)){const v=await fetch(`subs/${t.id}.vtt`).then(r=>r.ok?r.text():'').catch(()=>'');if(me!==token)return;if(v){cues=parse(v);ready=cues.length>0}}
+  if(!ready&&KEY){
+    driveFolders??=await fetch('subs/drive_folders.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}));if(me!==token)return;
+    const fid=driveFolders?.categories?.[t.c],m=fid&&await driveFiles(fid);if(me!==token)return;
+    const vid=m&&(m.get(t.id)||[...m].find(([k])=>k.includes(t.id))?.[1]);
+    if(vid){const v=await fetch(`https://www.googleapis.com/drive/v3/files/${vid}?alt=media&key=${encodeURIComponent(KEY)}`).then(r=>r.ok?r.text():'').catch(()=>'');if(me!==token)return;if(v){cues=parse(v);ready=cues.length>0}}}
   if(!ready&&canWrite(t)){const c=await kv.get(cacheKey(t));if(me!==token)return;if(c){cues=c.cues;done=c.done}}
   draw();pump()}
 function restart(){track=null;token++;load()}
