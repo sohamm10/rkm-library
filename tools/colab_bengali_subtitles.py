@@ -237,11 +237,21 @@ def free_vram(*objs: object, label: str = "") -> None:
 # ---------------------------------------------------------------------------
 
 def mount_google_drive(mount_point: str = DRIVE_MOUNT_POINT) -> bool:
-    """Mount Google Drive when running inside Google Colab."""
+    """Mount Google Drive when running inside a Google Colab IPython kernel."""
     if Path(mount_point, "MyDrive").exists():
         return True
     try:
         from google.colab import drive  # type: ignore
+        try:
+            ip = get_ipython()  # type: ignore[name-defined]
+        except NameError:
+            ip = None
+        if ip is None:
+            raise RuntimeError(
+                "Google Drive is not mounted yet. Run this in a Colab Python cell first:\n"
+                "  from google.colab import drive\n"
+                "  drive.mount('/content/drive')"
+            )
         drive.mount(mount_point, force_remount=False)
         return Path(mount_point, "MyDrive").exists()
     except ImportError:
