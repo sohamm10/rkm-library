@@ -1,0 +1,24 @@
+/* Fonts a listener can pick in Settings. The browser downloads one only when it is shown. All open licences, from Fontsource. */
+@font-face{font-family:"Roboto";src:url(fonts/pick/roboto.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Open Sans";src:url(fonts/pick/open-sans.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Lato";src:url(fonts/pick/lato-400.woff2);font-weight:400 600;font-display:swap}
+@font-face{font-family:"Lato";src:url(fonts/pick/lato-700.woff2);font-weight:700 900;font-display:swap}
+@font-face{font-family:"Montserrat";src:url(fonts/pick/montserrat.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Poppins";src:url(fonts/pick/poppins-400.woff2);font-weight:400 600;font-display:swap}
+@font-face{font-family:"Poppins";src:url(fonts/pick/poppins-700.woff2);font-weight:700 900;font-display:swap}
+@font-face{font-family:"Inter";src:url(fonts/pick/inter.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Noto Sans";src:url(fonts/pick/noto-sans.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Nunito";src:url(fonts/pick/nunito.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Raleway";src:url(fonts/pick/raleway.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Source Sans 3";src:url(fonts/pick/source-sans-3.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Work Sans";src:url(fonts/pick/work-sans.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Oswald";src:url(fonts/pick/oswald.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Merriweather";src:url(fonts/pick/merriweather.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Playfair Display";src:url(fonts/pick/playfair-display.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Lora";src:url(fonts/pick/lora.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"PT Serif";src:url(fonts/pick/pt-serif-400.woff2);font-weight:400 600;font-display:swap}
+@font-face{font-family:"PT Serif";src:url(fonts/pick/pt-serif-700.woff2);font-weight:700 900;font-display:swap}
+@font-face{font-family:"EB Garamond";src:url(fonts/pick/eb-garamond.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Libre Baskerville";src:url(fonts/pick/libre-baskerville.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Roboto Slab";src:url(fonts/pick/roboto-slab.woff2);font-weight:400 800;font-display:swap}
+@font-face{font-family:"Noto Serif";src:url(fonts/pick/noto-serif.woff2);font-weight:400 800;font-display:swap}

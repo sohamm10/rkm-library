@@ -1,0 +1,96 @@
+/* Subtitles. Off until the listener turns them on.
+   1. If subs/<recording id>.vtt exists (made with tools/make_subtitles.py), it is shown.
+   2. If not, and the listener agrees, their own device writes subtitles while the recording plays:
+      a small piece of the MP3 is fetched, decoded, and given to a Whisper speech model in subworker.js. */
+(()=>{
+'use strict';
+const{au,h,toast,KEY,clock,cur,mode}=window.RKM,$=i=>document.getElementById(i);
+const PIECE=28,AHEAD=150,MODELS={base:'80 MB',small:'250 MB'};
+let on=getPref('subs',false),agreed=getPref('subsAuto',false),model=getPref('subsModel','base');
+let track=null,cues=[],done=[],ready=false,failed='',busy=false,note='',index=null,token=0,active=-1,held=0,took=0,worker=null,wait=null,hdr=null;
+const open=()=>$('deck').classList.contains('open');
+const lang=t=>getPref('subsLang',{})[t.id]||t.l||(/^(Songs|Cultural Program)$/.test(t.c)?'Bengali':/Ramacharitmanas/.test(t.c)?'Hindi':'English');
+const cacheKey=t=>`sub:${t.id}:${model}:${lang(t)}`;
+const say=s=>{note=s;$('subMsg').textContent=s};
+
+/* ---------- Files ---------- */
+const sec=s=>s.split(':').reduce((a,x)=>a*60+parseFloat(x.replace(',','.')),0);
+const parse=v=>v.replace(/\r/g,'').split(/\n\n+/).map(b=>{const m=/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/.exec(b);return m&&{a:sec(m[1]),b:sec(m[2]),x:m[3].replace(/<[^>]+>/g,'').replace(/\n/g,' ').trim()}}).filter(c=>c&&c.x);
+
+async function load(){
+  const t=cur();if(!t||!on||!open()||t===track&&!failed)return;
+  const me=++token;track=t;cues=[];done=[];ready=false;failed='';hdr=null;took=0;active=-1;say('');draw();
+  index??=await fetch('subs/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]);if(me!==token)return;
+  if(index.includes(t.id)){const v=await fetch(`subs/${t.id}.vtt`).then(r=>r.ok?r.text():'').catch(()=>'');if(me!==token)return;if(v){cues=parse(v);ready=cues.length>0}}
+  if(!ready){const c=await kv.get(cacheKey(t));if(me!==token)return;if(c){cues=c.cues;done=c.done}}
+  draw();pump()}
+function restart(){track=null;token++;load()}
+
+/* ---------- Writing subtitles on this device ---------- */
+const covered=x=>{for(const[a,b]of done)if(x>=a-.05&&x<b-.05)return b;return null};
+const addDone=(a,b)=>{done.push([a,b]);done.sort((x,y)=>x[0]-y[0]);const o=[];for(const d of done){const l=o[o.length-1];l&&d[0]<=l[1]+.3?l[1]=Math.max(l[1],d[1]):o.push([...d])}done=o};
+function ask(msg,move,progress){
+  if(!worker){worker=new Worker('subworker.js?v=9',{type:'module'});
+    worker.onmessage=e=>{const d=e.data;if(d.type==='load')wait?.progress(d.pct);else if(wait){const w=wait;wait=null;d.type==='text'?w.ok(d):w.no(Error(d.message))}};
+    worker.onerror=e=>{const w=wait;wait=null;worker=null;w?.no(Error(e.message||'The subtitle maker did not start'))}}
+  return new Promise((ok,no)=>{wait={ok,no,progress};worker.postMessage(msg,move)})}
+async function sound(t,from,to,D){
+  const url=`https://www.googleapis.com/drive/v3/files/${t.id}?alt=media&key=${encodeURIComponent(KEY)}`,get=async(a,b)=>{const r=await fetch(url,{headers:{Range:`bytes=${a}-${b}`}});if(!r.ok)throw Error('Google Drive answered '+r.status);return r};
+  if(!hdr){const r=await get(0,9),size=+((r.headers.get('content-range')||'').split('/')[1])||t.b,d=new Uint8Array(await r.arrayBuffer());
+    hdr={size,off:d[0]===73&&d[1]===68&&d[2]===51?10+(d[6]<<21|d[7]<<14|d[8]<<7|d[9]):0}}
+  const at=s=>Math.floor(hdr.off+(hdr.size-hdr.off)*Math.min(1,s/D)),buf=await(await get(at(from),Math.min(hdr.size-1,at(to)))).arrayBuffer();
+  const a=await new OfflineAudioContext(1,16000,16000).decodeAudioData(buf),out=new Float32Array(a.length);
+  for(let c=0;c<a.numberOfChannels;c++){const x=a.getChannelData(c);for(let i=0;i<out.length;i++)out[i]+=x[i]/a.numberOfChannels}return out}
+/* Speech models invent text over music and silence: drop tags, loops and repeats */
+const tidy=x=>{x=x.replace(/[[(][^\])]*[\])]|[♪♫*]/g,' ').replace(/(.{2,60}?)(?:[\s,.।]*\1){3,}/gu,'$1').replace(/\s+/g,' ').trim();return/[\p{L}\p{N}]/u.test(x)?x:''};
+async function pump(){
+  if(busy||!on||ready||!agreed||failed||!track||track!==cur()||!open()||mode()!=='audio'||!au.getAttribute('src')||!au.duration)return;
+  const t=track,me=token,D=au.duration,now=au.currentTime;let a=now,b;
+  while((b=covered(a))!==null)a=b;
+  if(a-now>AHEAD||a>D-1)return say('');
+  if(a-now<1&&took&&!au.paused)a=Math.min(D-1,a+took*au.playbackRate*.7);   /* slower than the voice: start a little ahead */
+  busy=true;const began=performance.now();
+  if(a-now<2)say('Listening…');
+  try{
+    let end=Math.min(D,a+PIECE);const pcm=await sound(t,a,end,D);let p=0;for(let i=0;i<pcm.length;i+=7)p+=pcm[i]**2;
+    let got=[];
+    if(Math.sqrt(p/(pcm.length/7))>.002){
+      const r=await ask({audio:pcm,language:lang(t).toLowerCase(),model},[pcm.buffer],pct=>{if(me===token)say(`Getting the speech model ready, ${pct}%`)});
+      got=r.chunks.map(c=>({a:a+(c.timestamp[0]||0),b:a+(c.timestamp[1]??PIECE),x:tidy(c.text)}));
+      const l=got[got.length-1];if(got.length>1&&end<D&&l.a-a>8&&l.b>=end-1){got.pop();end=l.a}}   /* last line may be cut off: hear it again next time */
+    if(me===token){
+      got=got.filter((c,i)=>c.x&&!(got[i-1]?.x===c.x&&got[i-2]?.x===c.x));
+      cues=[...cues.filter(c=>c.a<a||c.a>=end),...got].sort((x,y)=>x.a-y.a);addDone(a,end);took=(performance.now()-began)/1000;say('');draw();
+      kv.set(cacheKey(t),{cues,done}).catch(()=>{})}
+  }catch(e){if(me===token){failed=e.message;say('');draw()}}
+  busy=false;setTimeout(pump,60)}
+
+/* ---------- Showing them ---------- */
+function draw(){
+  const box=$('subLines'),t=track;active=-1;if(!t)return;
+  $('subLang').hidden=ready;$('subLang').value=lang(t);
+  if(cues.length){box.replaceChildren(...cues.map(c=>h('button',{cls:'sl',dir:'auto',onclick:()=>{au.currentTime=c.a+.01;held=0}},c.x)));tick();return}
+  const words=(...k)=>box.replaceChildren(h('div',{cls:'sp'},...k));
+  if(mode()!=='audio')words(h('p',{},'Subtitles need this site’s own player. This recording is playing in Google’s box.'));
+  else if(failed)words(h('p',{},`Subtitles stopped: ${failed}`),h('button',{cls:'btn',onclick:restart},'Try again'));
+  else if(!agreed)words(h('p',{},`No subtitles are ready for this one. Your device can write them as you listen. It downloads a speech model once (about ${MODELS[model]}).`),h('button',{cls:'btn',onclick:()=>{agreed=true;setPref('subsAuto',true);draw();pump()}},'Write subtitles'));
+  else words(h('p',{},'Subtitles appear here as the recording plays. Set the language above to match what you hear.'))}
+function tick(){
+  if(!on||!track||!open())return;const n=au.currentTime+.15,L=$('subLines').children;let i=-1;
+  if(cues.length){for(let k=0;k<cues.length&&cues[k].a<=n;k++)i=k;
+    if(i!==active&&L.length===cues.length){L[active]?.classList.remove('now');L[active]?.removeAttribute('aria-current');active=i;if(i>=0){L[i].classList.add('now');L[i].setAttribute('aria-current','true')}
+      if(Date.now()>held){const b=$('subLines'),e=L[Math.max(0,i)];b.scrollTo({top:e.offsetTop-b.clientHeight/2+e.offsetHeight/2,behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}}}
+  pump()}
+function ui(){
+  const e=document.querySelector('.opts [data-act=subs]');e.lastElementChild.textContent=on?'On':'Off';e.setAttribute('aria-pressed',on);$('subOn').setAttribute('aria-pressed',on);
+  for(const b of document.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',b.dataset.model===model);
+  $('subs').hidden=!on;$('deck').classList.toggle('sub',on)}
+function toggle(){on=!on;setPref('subs',on);ui();if(on)restart();else{token++;track=null}}
+for(const ev of['wheel','touchmove','keydown'])$('subLines').addEventListener(ev,()=>held=Date.now()+5000,{passive:true});
+$('subLang').onchange=e=>{const t=cur();if(!t)return;setPref('subsLang',{...getPref('subsLang',{}),[t.id]:e.target.value});restart()};
+$('subOn').onclick=toggle;
+for(const b of document.querySelectorAll('[data-model]'))b.onclick=()=>{model=b.dataset.model;setPref('subsModel',model);ui();if(on)restart()};
+for(const ev of['timeupdate','seeked','loadedmetadata','playing'])au.addEventListener(ev,tick);
+au.addEventListener('emptied',()=>setTimeout(()=>{if(on&&open()&&track===cur()&&mode()!=='audio')draw()},50));
+window.Subs={track:load,toggle,ui};ui();load();
+})();

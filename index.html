@@ -8,16 +8,18 @@
 <meta name="theme-color" content="#7a4526">
 <title>RKM Library</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237a4526'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23ffc65c'/%3E%3Cpath d='M16 16L21 8' stroke='%23b3160c' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=8">
-<script src="themes.js?v=8"></script>
+<link rel="stylesheet" href="fonts.css?v=9">
+<link rel="stylesheet" href="style.css?v=9">
+<script src="themes.js?v=9"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to recordings</a>
 <header id="top">
   <div class="wrap row1">
     <a class="brand" href="#home" aria-label="RKM Library, home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--lamp)" stroke="var(--metal)" stroke-width="2.5"/><path d="M6 16a10 10 0 0 1 20 0" fill="none" stroke="var(--lampink)" stroke-width="2" stroke-dasharray="1.4 2.5"/><path d="M16 17L21 8" stroke="var(--needle)" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="17" r="2.4" fill="var(--lampink)"/></svg><b>RKM Library</b></a>
-    <div class="search"><input id="q" type="search" placeholder="Search recordings" aria-label="Search by title, speaker or collection" enterkeyhint="search" autocomplete="off"></div>
-    <button class="hbtn" id="lookBtn">Themes</button>
+    <div class="search" id="sbox"><input id="q" type="search" placeholder="Search recordings" aria-label="Search by title, speaker, collection or language" role="combobox" aria-expanded="false" aria-controls="sug" aria-autocomplete="list" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false"><div id="sug" role="listbox" aria-label="Suggestions" hidden></div></div>
+    <button class="hbtn" id="lookBtn" aria-label="Themes"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18c1.500 0 2-1 1.700-2.200-.4-1.500.5-2.800 2-2.800H18a3 3 0 0 0 3-3c0-5.500-4-10-9-10z"/><g fill="currentColor" stroke="none"><circle cx="7.600" cy="12.500" r="1.500"/><circle cx="9.800" cy="8" r="1.500"/><circle cx="14.800" cy="7.800" r="1.500"/></g></svg><span>Themes</span></button>
+    <button class="hbtn" id="setBtn" aria-label="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100" stroke-width="3"/><circle cx="12" cy="12" r="6.800"/></svg><span>Settings</span></button>
   </div>
   <nav class="band" aria-label="Sections"><div class="wrap" id="tabs">
     <a href="#home">Home</a><a href="#all">All</a><a href="#collections">Collections</a><a href="#speakers">Speakers</a><a href="#saved">Saved</a><a href="#recent">Recent</a>
@@ -42,6 +44,7 @@
   <div class="deckin">
     <div class="deckhead"><button class="rb" id="deckClose" aria-label="Close player"></button><p>Playing from<b id="dFrom"></b></p><button class="rb" id="queueBtn" aria-label="Up next"></button></div>
     <div id="art" aria-hidden="true"></div>
+    <div id="subs" role="region" aria-label="Subtitles" hidden><div id="subHead"><span id="subMsg" role="status"></span><select id="subLang" aria-label="Language spoken or sung"><option>English</option><option>Bengali</option><option>Hindi</option><option>Sanskrit</option></select></div><div id="subLines" tabindex="0"></div></div>
     <div class="plate">
       <div class="title"><div><h2 id="dT"></h2><p id="dS"></p></div><button class="rb" id="dFav"></button></div>
       <div id="gbox" hidden></div>
@@ -58,7 +61,7 @@
         <button class="tb" data-act="repeat"><i></i><span></span></button>
       </div>
       <div class="opts">
-        <button data-act="rate">Speed<b></b></button><button data-act="sleep">Sleep<b></b></button><button data-act="shuffle">Shuffle<b></b></button><button data-act="share">Share<b>Link</b></button>
+        <button data-act="rate">Speed<b></b></button><button data-act="sleep">Sleep<b></b></button><button data-act="shuffle">Shuffle<b></b></button><button data-act="subs">Subtitles<b></b></button><button data-act="share">Share<b>Link</b></button>
       </div>
     </div>
   </div>
@@ -68,12 +71,19 @@
   <div id="themes" class="tgrid"></div>
   <h3>Background</h3><div id="texs" class="chips"></div>
   <h3>Player machine</h3><div id="machs" class="chips"></div>
-  <h3>Reading size</h3><div class="chips"><button class="chip" id="big">Larger text</button></div>
+</dialog>
+<dialog id="settings" aria-labelledby="seh"><div class="dh"><h2 id="seh">Settings</h2><button class="btn" data-x>Done</button></div>
+  <h3>Text size</h3><div class="chips"><button class="chip" id="norm">Normal</button><button class="chip" id="big">Larger</button></div>
+  <h3>Subtitles</h3><p class="note">Shown in the full player. If a recording has none ready, your device can write them as you listen. Talks work best. Expect mistakes in songs.</p>
+  <div class="chips"><button class="chip" id="subOn">Show subtitles</button><button class="chip" data-model="base">Quick, 80 MB</button><button class="chip" data-model="small">Careful, 250 MB, needs a fast computer</button></div>
+  <h3>Font</h3><div id="fonts" class="fgrid"></div>
+  <h3>Your own font</h3><form id="gfont" class="own"><input id="gname" aria-label="Font name" placeholder="Google Fonts name, such as Karla" autocomplete="off"><button class="btn">Use font</button></form>
+  <label class="chip filepick">Choose a font file<input type="file" id="ffile" accept=".woff2,.woff,.ttf,.otf"></label><p id="fmsg" class="note" role="status"></p>
 </dialog>
 <dialog id="menu" aria-labelledby="mh"><div class="dh"><h2 id="mh"></h2><button class="btn" data-x>Close</button></div><div id="mitems" class="mlist"></div></dialog>
 <dialog id="queue" aria-labelledby="qh"><div class="dh"><h2 id="qh">Up next</h2><button class="btn" data-x>Close</button></div><ol id="qlist"></ol></dialog>
 <div id="toast" role="status"></div>
 <audio id="au" preload="metadata"></audio>
-<script src="config.js?v=8"></script><script src="tracks.js?v=8"></script><script src="machines.js?v=8"></script><script src="app.js?v=8"></script>
+<script src="config.js?v=9"></script><script src="tracks.js?v=9"></script><script src="machines.js?v=9"></script><script src="app.js?v=9"></script><script src="subs.js?v=9"></script>
 </body>
 </html>

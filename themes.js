@@ -25,11 +25,31 @@ window.MACHINES=[['radio','Radio'],['gramophone','Gramophone'],['cassette','Cass
 window.lookVars=th=>Object.entries(th.c).map(([k,v])=>`--${k}:${v}`).join(';')+`;--fd:${th.fd},Georgia,serif;--fb:${th.fb},Georgia,serif;--r:${th.r}px`;
 window.getPref=(k,d)=>{try{return JSON.parse(localStorage.getItem('rkm.'+k))??d}catch{return d}};
 window.setPref=(k,v)=>{try{localStorage.setItem('rkm.'+k,JSON.stringify(v))}catch{}};
+/* Small on-device store, for a font file and for subtitles already written */
+const db=()=>new Promise((ok,no)=>{const r=indexedDB.open('rkm',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const kvDo=(m,f)=>db().then(d=>new Promise((ok,no)=>{const q=f(d.transaction('kv',m).objectStore('kv'));q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)}));
+window.kv={get:k=>kvDo('readonly',s=>s.get(k)).catch(()=>undefined),set:(k,v)=>kvDo('readwrite',s=>s.put(v,k))};
+/* Fonts: '' follows the theme, 'site' is one font for every theme, the rest are the listener's own choice */
+window.SITE_FONT='Alegreya Sans';
+window.FONTS=['Roboto','Open Sans','Lato','Montserrat','Poppins','Inter','Noto Sans','Nunito','Raleway','Source Sans 3','Work Sans','Oswald','Merriweather','Playfair Display','Lora','PT Serif','EB Garamond','Libre Baskerville','Roboto Slab','Noto Serif'];
+let fontFile='';
+window.loadCustomFont=async c=>{
+  if(!c)return false;
+  if(c.kind==='file'){if(fontFile===c.name)return true;const b=await kv.get('font');if(!b)return false;const f=new FontFace('My font',b);await f.load();for(const o of [...document.fonts])if(o.family.replace(/"/g,'')==='My font')document.fonts.delete(o);document.fonts.add(f);fontFile=c.name;return true}
+  const id='gf-'+c.name.replace(/ /g,'-');
+  if(!document.getElementById(id))await new Promise(ok=>{const l=document.createElement('link');l.id=id;l.rel='stylesheet';l.href='https://fonts.googleapis.com/css?family='+encodeURIComponent(c.name)+':400,700&display=swap';l.onload=ok;l.onerror=()=>{l.remove();ok()};document.head.append(l)});
+  if((await document.fonts.load(`16px "${c.name}"`).catch(()=>[])).length)return true;
+  const x=document.createElement('canvas').getContext('2d'),w=f=>{x.font='40px '+f;return x.measureText('mwiRKMlibrary@27').width};
+  return ['monospace','serif'].some(g=>w(`"${c.name}",${g}`)!==w(g))};
+window.fontFamily=()=>{const f=getPref('font',''),c=getPref('fontCustom',null);return f==='site'?SITE_FONT:f==='custom'?(c?c.kind==='file'?'My font':c.name:''):FONTS.includes(f)?f:''};
 window.applyLook=()=>{
   const th=THEMES.find(x=>x.id===getPref('look','valve'))||THEMES[0],e=document.documentElement;
-  e.style.cssText=lookVars(th);e.dataset.look=th.id;e.dataset.tex=getPref('tex','')||th.tex;e.dataset.mach=getPref('mach','')||th.mach;e.dataset.big=getPref('big',false)?1:0;
+  e.style.cssText=lookVars(th);
+  const ff=fontFamily();if(ff){e.style.setProperty('--fd',`"${ff}",Georgia,serif`);e.style.setProperty('--fb',`"${ff}",Georgia,serif`)}e.toggleAttribute('data-font',!!ff);
+  e.dataset.look=th.id;e.dataset.tex=getPref('tex','')||th.tex;e.dataset.mach=getPref('mach','')||th.mach;e.dataset.big=getPref('big',false)?1:0;
   const dark=parseInt(th.c.bg.slice(1,3),16)*.3+parseInt(th.c.bg.slice(3,5),16)*.59+parseInt(th.c.bg.slice(5),16)*.11<120;
   e.style.colorScheme=dark&&th.id==='eye'?'dark':'light';
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=th.c.body;return th};
 applyLook();
+if(getPref('font','')==='custom')loadCustomFont(getPref('fontCustom',null)).catch(()=>{});
 })();
