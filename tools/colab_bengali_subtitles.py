@@ -687,6 +687,34 @@ def load_whisper_model(model_name: str = WHISPER_MODEL, compute_type: str = WHIS
     return model
 
 
+def load_audio_16k_mono(path: Path):
+    """Decode any audio file to 16 kHz mono float32 numpy array via ffmpeg (avoids PyAV version issues)."""
+    import numpy as np
+
+    cmd = [
+        "ffmpeg",
+        "-nostdin",
+        "-threads",
+        "0",
+        "-i",
+        str(path),
+        "-f",
+        "s16le",
+        "-ac",
+        "1",
+        "-acodec",
+        "pcm_s16le",
+        "-ar",
+        "16000",
+        "-",
+    ]
+    res = subprocess.run(cmd, capture_output=True)
+    if res.returncode != 0:
+        err = (res.stderr.decode("utf-8", errors="replace") or "").strip().splitlines()
+        raise RuntimeError(f"ffmpeg decode failed: {err[-1] if err else res.returncode}")
+    return np.frombuffer(res.stdout, np.int16).flatten().astype(np.float32) / 32768.0
+
+
 def run_stage2_whisper_asr(
     batch_items: List[dict],
     drive_root: Path,
@@ -715,8 +743,9 @@ def run_stage2_whisper_asr(
             )
             t0 = time.time()
             try:
+                audio_np = load_audio_16k_mono(asr_input)
                 segments, info = model.transcribe(
-                    str(asr_input),
+                    audio_np,
                     language=req_lang,
                     beam_size=WHISPER_BEAM_SIZE,
                     condition_on_previous_text=False,
