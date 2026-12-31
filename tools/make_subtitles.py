@@ -9,6 +9,10 @@ Try three talks first:
 Then everything (stop with Ctrl+C at any time, it carries on where it left off):
     py tools/make_subtitles.py
 
+Songs are left out, because speech models get sung words wrong. For a song, write
+subs/<id>.vtt by hand from the real lyrics, then run this once to list it. To try songs
+anyway, add --songs and read the result before you publish it.
+
 Each recording becomes subs/<id>.vtt and is listed in subs/index.json.
 Commit and push the subs folder, and the site shows them to anyone who turns subtitles on.
 """
@@ -43,21 +47,30 @@ def language(t):
     return None  # let the model detect it
 
 
+def relist():
+    (SUBS / "index.json").write_text(json.dumps(sorted(f.stem for f in SUBS.glob("*.vtt"))) + "\n", encoding="utf-8")
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--match", default="", help="only recordings whose title, speaker or collection has this text")
     p.add_argument("--limit", type=int, default=0, help="stop after this many")
     p.add_argument("--model", default="large-v3-turbo", help="medium or small if you run out of memory")
     p.add_argument("--lang", default="", help="force a language: en, bn, hi or sa")
+    p.add_argument("--songs", action="store_true", help="also try songs and cultural programmes")
     a = p.parse_args()
     key = re.search(r"DRIVE_API_KEY\s*=\s*[\"']([^\"']+)", (ROOT / "config.js").read_text(encoding="utf-8"))
     if not key:
         sys.exit("No Drive API key in config.js")
     SUBS.mkdir(exist_ok=True)
     todo = [t for t in tracks() if not (SUBS / f"{t['id']}.vtt").exists()
+            and (a.songs or t["c"] not in ("Songs", "Cultural Program"))
             and a.match.lower() in f"{t['t']} {t['a']} {t['c']}".lower()]
     todo = todo[: a.limit] if a.limit else todo
+    relist()
     print(len(todo), "to do")
+    if not todo:
+        return
 
     from faster_whisper import WhisperModel
     try:
@@ -89,7 +102,7 @@ def main():
             continue
         finally:
             mp3.unlink(missing_ok=True)
-        (SUBS / "index.json").write_text(json.dumps(sorted(f.stem for f in SUBS.glob("*.vtt"))) + "\n", encoding="utf-8")
+        relist()
 
 
 if __name__ == "__main__":
