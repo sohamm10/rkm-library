@@ -30,7 +30,7 @@ function restart(){track=null;token++;load()}
 const covered=x=>{for(const[a,b]of done)if(x>=a-.05&&x<b-.05)return b;return null};
 const addDone=(a,b)=>{done.push([a,b]);done.sort((x,y)=>x[0]-y[0]);const o=[];for(const d of done){const l=o[o.length-1];l&&d[0]<=l[1]+.3?l[1]=Math.max(l[1],d[1]):o.push([...d])}done=o};
 function ask(msg,move,progress){
-  if(!worker){worker=new Worker('subworker.js?v=9',{type:'module'});
+  if(!worker){worker=new Worker('subworker.js?v=10',{type:'module'});
     worker.onmessage=e=>{const d=e.data;if(d.type==='load')wait?.progress(d.pct);else if(wait){const w=wait;wait=null;d.type==='text'?w.ok(d):w.no(Error(d.message))}};
     worker.onerror=e=>{const w=wait;wait=null;worker=null;w?.no(Error(e.message||'The subtitle maker did not start'))}}
   return new Promise((ok,no)=>{wait={ok,no,progress};worker.postMessage(msg,move)})}
