@@ -718,8 +718,8 @@ def detect_gpu_profile() -> Tuple[str, int]:
         vram_gb = torch.cuda.get_device_properties(0).total_memory / (1024 ** 3)
         if vram_gb >= 36:      # A100 40/80 GB
             return ("float16", 48)
-        if vram_gb >= 20:      # L4 24 GB / A10G
-            return ("float16", 24)
+        if vram_gb >= 20:      # L4 22-24 GB / A10G
+            return ("float16", 32)
         if vram_gb >= 12:      # T4 16 GB / P100
             return ("int8_float16", 16)
         return ("int8_float16", 8)
@@ -771,7 +771,7 @@ def load_audio_16k_mono(path: Path):
         "ffmpeg",
         "-nostdin",
         "-threads",
-        "0",
+        "2",
         "-i",
         str(path),
         "-f",
@@ -798,101 +798,119 @@ def run_stage2_whisper_asr(
     whisper_model_name: str = WHISPER_MODEL,
     beam_size: int = WHISPER_BEAM_SIZE,
     asr_batch_size: int = 0,
+    prefetch_workers: int = 4,
 ) -> None:
-    """Stage 2: Transcribe pending tracks with faster-whisper (batched on GPU), then free VRAM."""
+    """Stage 2: Transcribe pending tracks with faster-whisper (batched on GPU + parallel RAM prefetch)."""
+    from concurrent.futures import ThreadPoolExecutor
+
     need_asr = [item for item in batch_items if not item["has_raw_vtt"]]
     if not need_asr:
         print("Stage 2 (Whisper ASR): all tracks in this batch already have raw VTTs.", flush=True)
         return
 
+    pw = max(1, min(prefetch_workers, len(need_asr)))
     print(
-        f"\n=== Stage 2: Multi-Language ASR (faster-whisper {whisper_model_name}, beam={beam_size}) "
+        f"\n=== Stage 2: Multi-Language ASR (faster-whisper {whisper_model_name}, beam={beam_size}, prefetch={pw}) "
         f"for {len(need_asr)} track(s) ===",
         flush=True,
     )
     model, batched, bs = load_whisper_model(whisper_model_name, asr_batch_size=asr_batch_size)
     try:
-        for idx, item in enumerate(need_asr, 1):
-            t = item["track"]
-            asr_input = item.get("asr_input_path") or item["audio_path"]
-            is_song = item["is_song"]
-            req_lang = track_whisper_language(t)
-            prompt = initial_prompt_for_language(req_lang)
-            print(
-                f"  [Whisper {idx}/{len(need_asr)}] #{t['n']:03d} {t['t']} "
-                f"| lang={req_lang or 'auto'} | {'song' if is_song else 'talk'} | batch={bs}",
-                flush=True,
-            )
-            t0 = time.time()
-            try:
-                audio_np = load_audio_16k_mono(asr_input)
-                if batched is not None and bs > 1:
-                    segments, info = batched.transcribe(
-                        audio_np,
-                        batch_size=bs,
-                        language=req_lang,
-                        beam_size=beam_size,
-                        vad_filter=not is_song,
-                        initial_prompt=prompt,
-                        no_speech_threshold=0.6,
-                        compression_ratio_threshold=2.4,
-                        log_prob_threshold=-1.0,
-                    )
-                else:
-                    segments, info = model.transcribe(
-                        audio_np,
-                        language=req_lang,
-                        beam_size=beam_size,
-                        condition_on_previous_text=False,
-                        vad_filter=not is_song,
-                        initial_prompt=prompt,
-                        no_speech_threshold=0.6,
-                        compression_ratio_threshold=2.4,
-                        log_prob_threshold=-1.0,
-                    )
-                detected_lang = req_lang or getattr(info, "language", None) or "unknown"
-                item["detected_lang"] = detected_lang
+        with ThreadPoolExecutor(max_workers=pw) as pool:
+            # Sliding window: keep up to `pw` tracks decoded in RAM ahead of the GPU
+            futures = {}
+            for k in range(min(pw, len(need_asr))):
+                inp = need_asr[k].get("asr_input_path") or need_asr[k]["audio_path"]
+                futures[k] = pool.submit(load_audio_16k_mono, inp)
 
-                raw_cues: List[Cue] = []
-                for seg in segments:
-                    txt = seg.text.strip()
-                    if txt:
-                        raw_cues.append(Cue(start=float(seg.start), end=float(seg.end), text=txt))
-                cues = filter_cues(raw_cues, is_song=is_song)
+            for i, item in enumerate(need_asr):
+                idx = i + 1
+                next_k = i + pw
+                if next_k < len(need_asr):
+                    next_inp = need_asr[next_k].get("asr_input_path") or need_asr[next_k]["audio_path"]
+                    futures[next_k] = pool.submit(load_audio_16k_mono, next_inp)
 
-                if not cues:
-                    print(f"    [WARN] No valid speech cues detected for {t['id']}; skipping write.", flush=True)
-                    item["failed"] = "no cues detected"
-                    continue
-
-                if use_llm_cleanup:
-                    target = raw_subtitle_path(drive_root, t)
-                    write_vtt_atomic(target, cues, lang_note=detected_lang)
-                    item["raw_vtt_path"] = target
-                    item["has_raw_vtt"] = True
-                else:
-                    target = subtitle_output_path(drive_root, t)
-                    write_vtt_atomic(target, cues)
-                    item["final_vtt_path"] = target
-                    item["done"] = True
-
-                dur = getattr(info, "duration", 0.0) or 0.0
-                lang_prob = getattr(info, "language_probability", 0.0) or 0.0
+                t = item["track"]
+                is_song = item["is_song"]
+                req_lang = track_whisper_language(t)
+                prompt = initial_prompt_for_language(req_lang)
                 print(
-                    f"    -> lang={detected_lang} ({lang_prob:.0%}) | {len(cues)} cues "
-                    f"(filtered from {len(raw_cues)}) | audio {dur/60:.1f}m | took {time.time() - t0:.1f}s",
+                    f"  [Whisper {idx}/{len(need_asr)}] #{t['n']:03d} {t['t']} "
+                    f"| lang={req_lang or 'auto'} | {'song' if is_song else 'talk'} | batch={bs}",
                     flush=True,
                 )
-            except Exception as exc:
-                item["failed"] = f"ASR error: {exc}"
-                print(f"    [ERROR] ASR failed for {t['id']}: {exc}", flush=True)
-            finally:
-                # Immediately delete temporary separated vocals to keep Colab disk clean
-                temp_vocals = item.get("temp_vocals_path")
-                if temp_vocals and isinstance(temp_vocals, Path):
-                    temp_vocals.unlink(missing_ok=True)
+                t0 = time.time()
+                audio_np = None
+                try:
+                    audio_np = futures.pop(i).result()
+                    if batched is not None and bs > 1:
+                        segments, info = batched.transcribe(
+                            audio_np,
+                            batch_size=bs,
+                            language=req_lang,
+                            beam_size=beam_size,
+                            vad_filter=not is_song,
+                            initial_prompt=prompt,
+                            no_speech_threshold=0.6,
+                            compression_ratio_threshold=2.4,
+                            log_prob_threshold=-1.0,
+                        )
+                    else:
+                        segments, info = model.transcribe(
+                            audio_np,
+                            language=req_lang,
+                            beam_size=beam_size,
+                            condition_on_previous_text=False,
+                            vad_filter=not is_song,
+                            initial_prompt=prompt,
+                            no_speech_threshold=0.6,
+                            compression_ratio_threshold=2.4,
+                            log_prob_threshold=-1.0,
+                        )
+                    detected_lang = req_lang or getattr(info, "language", None) or "unknown"
+                    item["detected_lang"] = detected_lang
+
+                    raw_cues: List[Cue] = []
+                    for seg in segments:
+                        txt = seg.text.strip()
+                        if txt:
+                            raw_cues.append(Cue(start=float(seg.start), end=float(seg.end), text=txt))
+                    cues = filter_cues(raw_cues, is_song=is_song)
+
+                    if not cues:
+                        print(f"    [WARN] No valid speech cues detected for {t['id']}; skipping write.", flush=True)
+                        item["failed"] = "no cues detected"
+                        continue
+
+                    if use_llm_cleanup:
+                        target = raw_subtitle_path(drive_root, t)
+                        write_vtt_atomic(target, cues, lang_note=detected_lang)
+                        item["raw_vtt_path"] = target
+                        item["has_raw_vtt"] = True
+                    else:
+                        target = subtitle_output_path(drive_root, t)
+                        write_vtt_atomic(target, cues)
+                        item["final_vtt_path"] = target
+                        item["done"] = True
+
+                    dur = getattr(info, "duration", 0.0) or 0.0
+                    lang_prob = getattr(info, "language_probability", 0.0) or 0.0
+                    print(
+                        f"    -> lang={detected_lang} ({lang_prob:.0%}) | {len(cues)} cues "
+                        f"(filtered from {len(raw_cues)}) | audio {dur/60:.1f}m | took {time.time() - t0:.1f}s",
+                        flush=True,
+                    )
+                except Exception as exc:
+                    item["failed"] = f"ASR error: {exc}"
+                    print(f"    [ERROR] ASR failed for {t['id']}: {exc}", flush=True)
+                finally:
+                    audio_np = None
+                    # Immediately delete temporary separated vocals to keep Colab disk clean
+                    temp_vocals = item.get("temp_vocals_path")
+                    if temp_vocals and isinstance(temp_vocals, Path):
+                        temp_vocals.unlink(missing_ok=True)
     finally:
-        free_vram(model, label="after Stage 2 Whisper")
+        free_vram(batched, model, label="after Stage 2 Whisper")
 
 
 # ---------------------------------------------------------------------------
@@ -1114,6 +1132,7 @@ def run_pipeline(
     whisper_model: str = WHISPER_MODEL,
     beam_size: int = WHISPER_BEAM_SIZE,
     asr_batch_size: int = 0,
+    prefetch_workers: int = 4,
     llm_model: str = LLM_MODEL,
     llm_chunk_size: int = LLM_CHUNK_SIZE,
     stage_batch_size: int = STAGE_BATCH_SIZE,
@@ -1149,6 +1168,10 @@ def run_pipeline(
         pending = [t for i, t in enumerate(pending) if i % n == (k - 1)]
         if limit and limit > 0:
             pending = pending[:limit]
+
+    # When only Whisper is running (no Demucs / LLM VRAM swap), keep Whisper loaded for the whole run!
+    if (not separate_vocals) and (not use_llm_cleanup) and pending:
+        stage_batch_size = max(stage_batch_size, len(pending))
 
     print(
         f"\nTrack selection | scope='{scope}' | total in scope={total_in_scope} | "
@@ -1224,6 +1247,7 @@ def run_pipeline(
             whisper_model_name=whisper_model,
             beam_size=beam_size,
             asr_batch_size=asr_batch_size,
+            prefetch_workers=prefetch_workers,
         )
         run_stage3_llm_cleanup(
             batch_items,
@@ -1304,11 +1328,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--match", default=MATCH, help="Substring filter on title, artist, category, language, or ID")
     p.add_argument("--limit", type=int, default=LIMIT, help="Max pending tracks to process (0 = all)")
     p.add_argument("--fast", action="store_true", help="10x+ faster preset: large-v3-turbo, batched GPU inference, beam=1, skip Demucs & LLM cleanup")
+    p.add_argument("--l4-max", action="store_true", help="Max-speed preset tuned for L4 (22 GB VRAM + 55 GB RAM): large-v3-turbo float16, batch_size=32, 6 parallel RAM prefetch workers, single-pass Whisper")
     p.add_argument("--no-separate-vocals", action="store_true", help="Disable Stage 1 Demucs vocal separation for songs")
     p.add_argument("--no-llm-cleanup", action="store_true", help="Disable Stage 3 4-bit Qwen2.5-7B-Instruct cleanup")
-    p.add_argument("--whisper-model", default="", help="faster-whisper model name (default: large-v3, or large-v3-turbo with --fast)")
-    p.add_argument("--beam-size", type=int, default=0, help="Whisper beam size (default: 5, or 1 with --fast)")
-    p.add_argument("--asr-batch-size", type=int, default=0, help="Batched Whisper GPU batch size (0 = auto: 16 on T4, 24 on L4, 48 on A100)")
+    p.add_argument("--whisper-model", default="", help="faster-whisper model name (default: large-v3, or large-v3-turbo with --fast/--l4-max)")
+    p.add_argument("--beam-size", type=int, default=0, help="Whisper beam size (default: 5, or 1 with --fast/--l4-max)")
+    p.add_argument("--asr-batch-size", type=int, default=0, help="Batched Whisper GPU batch size (0 = auto: 16 on T4, 32 on L4, 48 on A100)")
+    p.add_argument("--prefetch-workers", type=int, default=0, help="Parallel CPU/RAM ffmpeg audio prefetch workers (default: 4, or 6 with --l4-max)")
     p.add_argument("--llm-model", default=LLM_MODEL, help="HuggingFace 4-bit LLM model (default: Qwen/Qwen2.5-7B-Instruct)")
     p.add_argument("--llm-chunk-size", type=int, default=LLM_CHUNK_SIZE, help="Cues per LLM prompt chunk")
     p.add_argument("--batch-size", type=int, default=STAGE_BATCH_SIZE, help="Tracks per staged batch")
@@ -1320,10 +1346,13 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 def main() -> None:
     args = build_arg_parser().parse_args()
-    whisper_model = args.whisper_model or ("large-v3-turbo" if args.fast else WHISPER_MODEL)
-    beam_size = args.beam_size if args.beam_size > 0 else (1 if args.fast else WHISPER_BEAM_SIZE)
-    separate_vocals = False if (args.fast or args.no_separate_vocals) else True
-    use_llm_cleanup = False if (args.fast or args.no_llm_cleanup) else True
+    fast_mode = args.fast or args.l4_max
+    whisper_model = args.whisper_model or ("large-v3-turbo" if fast_mode else WHISPER_MODEL)
+    beam_size = args.beam_size if args.beam_size > 0 else (1 if fast_mode else WHISPER_BEAM_SIZE)
+    asr_batch_size = args.asr_batch_size if args.asr_batch_size > 0 else (32 if args.l4_max else 0)
+    prefetch_workers = args.prefetch_workers if args.prefetch_workers > 0 else (6 if args.l4_max else 4)
+    separate_vocals = False if (fast_mode or args.no_separate_vocals) else True
+    use_llm_cleanup = False if (fast_mode or args.no_llm_cleanup) else True
     run_pipeline(
         drive_root=Path(args.drive_root),
         work_dir=Path(args.work_dir),
@@ -1335,7 +1364,8 @@ def main() -> None:
         use_llm_cleanup=use_llm_cleanup,
         whisper_model=whisper_model,
         beam_size=beam_size,
-        asr_batch_size=args.asr_batch_size,
+        asr_batch_size=asr_batch_size,
+        prefetch_workers=prefetch_workers,
         llm_model=args.llm_model,
         llm_chunk_size=args.llm_chunk_size,
         stage_batch_size=args.batch_size,
