@@ -5,4 +5,4 @@
    Safe to publish ONLY if you restrict the key in Google Cloud Console:
      - Websites:  https://sohamm10.github.io/*
      - API:       Google Drive API                                        */
-window.DRIVE_API_KEY = "";
+window.DRIVE_API_KEY = "AIzaSyDAPGsOU_LhHtJciFCiUQjGecrX-aRfx6I";
