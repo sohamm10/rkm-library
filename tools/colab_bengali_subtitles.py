@@ -799,8 +799,11 @@ def run_stage2_whisper_asr(
     beam_size: int = WHISPER_BEAM_SIZE,
     asr_batch_size: int = 0,
     prefetch_workers: int = 4,
+    gpu_workers: int = 1,
 ) -> None:
-    """Stage 2: Transcribe pending tracks with faster-whisper (batched on GPU + parallel RAM prefetch)."""
+    """Stage 2: Multi-worker GPU Whisper ASR fed by a parallel CPU/RAM ffmpeg prefetch queue."""
+    import queue
+    import threading
     from concurrent.futures import ThreadPoolExecutor
 
     need_asr = [item for item in batch_items if not item["has_raw_vtt"]]
@@ -808,43 +811,75 @@ def run_stage2_whisper_asr(
         print("Stage 2 (Whisper ASR): all tracks in this batch already have raw VTTs.", flush=True)
         return
 
-    pw = max(1, min(prefetch_workers, len(need_asr)))
+    gw = max(1, min(gpu_workers if has_cuda() else 1, len(need_asr)))
+    pw = max(gw, min(prefetch_workers, len(need_asr)))
+    q_size = max(pw + gw, 16)
+
     print(
-        f"\n=== Stage 2: Multi-Language ASR (faster-whisper {whisper_model_name}, beam={beam_size}, prefetch={pw}) "
-        f"for {len(need_asr)} track(s) ===",
+        f"\n=== Stage 2: Multi-Language ASR (faster-whisper {whisper_model_name}, beam={beam_size}, "
+        f"gpu_workers={gw}, prefetch={pw}) for {len(need_asr)} track(s) ===",
         flush=True,
     )
-    model, batched, bs = load_whisper_model(whisper_model_name, asr_batch_size=asr_batch_size)
+
+    # Load worker 0 first so HuggingFace model files are downloaded/cached cleanly once
+    models: List = []
+    batched_pipes: List = []
+    bs = 1
     try:
-        with ThreadPoolExecutor(max_workers=pw) as pool:
-            # Sliding window: keep up to `pw` tracks decoded in RAM ahead of the GPU
-            futures = {}
-            for k in range(min(pw, len(need_asr))):
-                inp = need_asr[k].get("asr_input_path") or need_asr[k]["audio_path"]
-                futures[k] = pool.submit(load_audio_16k_mono, inp)
+        for w in range(gw):
+            m, b, bs = load_whisper_model(whisper_model_name, asr_batch_size=asr_batch_size)
+            models.append(m)
+            batched_pipes.append(b)
+            if gw > 1:
+                print(f"  [GPU Worker {w + 1}/{gw}] ready (batch_size={bs})", flush=True)
 
-            for i, item in enumerate(need_asr):
-                idx = i + 1
-                next_k = i + pw
-                if next_k < len(need_asr):
-                    next_inp = need_asr[next_k].get("asr_input_path") or need_asr[next_k]["audio_path"]
-                    futures[next_k] = pool.submit(load_audio_16k_mono, next_inp)
+        audio_q: "queue.Queue" = queue.Queue(maxsize=q_size)
+        print_lock = threading.Lock()
+        done_counter = [0]
+        total_n = len(need_asr)
+        SENTINEL = None
 
+        def decode_one(idx_item):
+            i, it = idx_item
+            inp = it.get("asr_input_path") or it["audio_path"]
+            try:
+                return (i, it, load_audio_16k_mono(inp), None)
+            except Exception as exc:
+                return (i, it, None, exc)
+
+        def producer():
+            with ThreadPoolExecutor(max_workers=pw) as dec_pool:
+                pending_futs = []
+                next_submit = 0
+                # Keep up to (pw + gw) decode jobs in flight, feeding bounded RAM queue
+                while next_submit < total_n or pending_futs:
+                    while next_submit < total_n and len(pending_futs) < pw + gw:
+                        pending_futs.append(dec_pool.submit(decode_one, (next_submit, need_asr[next_submit])))
+                        next_submit += 1
+                    fut = pending_futs.pop(0)
+                    audio_q.put(fut.result())
+            for _ in range(gw):
+                audio_q.put(SENTINEL)
+
+        def gpu_consumer(worker_id: int):
+            w_model = models[worker_id]
+            w_batched = batched_pipes[worker_id]
+            while True:
+                pkt = audio_q.get()
+                if pkt is SENTINEL:
+                    audio_q.task_done()
+                    break
+                i, item, audio_np, dec_err = pkt
                 t = item["track"]
                 is_song = item["is_song"]
                 req_lang = track_whisper_language(t)
                 prompt = initial_prompt_for_language(req_lang)
-                print(
-                    f"  [Whisper {idx}/{len(need_asr)}] #{t['n']:03d} {t['t']} "
-                    f"| lang={req_lang or 'auto'} | {'song' if is_song else 'talk'} | batch={bs}",
-                    flush=True,
-                )
                 t0 = time.time()
-                audio_np = None
                 try:
-                    audio_np = futures.pop(i).result()
-                    if batched is not None and bs > 1:
-                        segments, info = batched.transcribe(
+                    if dec_err is not None:
+                        raise dec_err
+                    if w_batched is not None and bs > 1:
+                        segments, info = w_batched.transcribe(
                             audio_np,
                             batch_size=bs,
                             language=req_lang,
@@ -856,7 +891,7 @@ def run_stage2_whisper_asr(
                             log_prob_threshold=-1.0,
                         )
                     else:
-                        segments, info = model.transcribe(
+                        segments, info = w_model.transcribe(
                             audio_np,
                             language=req_lang,
                             beam_size=beam_size,
@@ -878,8 +913,13 @@ def run_stage2_whisper_asr(
                     cues = filter_cues(raw_cues, is_song=is_song)
 
                     if not cues:
-                        print(f"    [WARN] No valid speech cues detected for {t['id']}; skipping write.", flush=True)
                         item["failed"] = "no cues detected"
+                        with print_lock:
+                            done_counter[0] += 1
+                            print(
+                                f"  [W{worker_id + 1} | {done_counter[0]}/{total_n}] #{t['n']:03d} {t['t']} -> [WARN] no cues",
+                                flush=True,
+                            )
                         continue
 
                     if use_llm_cleanup:
@@ -895,22 +935,44 @@ def run_stage2_whisper_asr(
 
                     dur = getattr(info, "duration", 0.0) or 0.0
                     lang_prob = getattr(info, "language_probability", 0.0) or 0.0
-                    print(
-                        f"    -> lang={detected_lang} ({lang_prob:.0%}) | {len(cues)} cues "
-                        f"(filtered from {len(raw_cues)}) | audio {dur/60:.1f}m | took {time.time() - t0:.1f}s",
-                        flush=True,
-                    )
+                    with print_lock:
+                        done_counter[0] += 1
+                        print(
+                            f"  [W{worker_id + 1} | {done_counter[0]}/{total_n}] #{t['n']:03d} {t['t']} "
+                            f"| lang={detected_lang} ({lang_prob:.0%}) | {len(cues)} cues "
+                            f"| audio {dur/60:.1f}m | took {time.time() - t0:.1f}s",
+                            flush=True,
+                        )
                 except Exception as exc:
                     item["failed"] = f"ASR error: {exc}"
-                    print(f"    [ERROR] ASR failed for {t['id']}: {exc}", flush=True)
+                    with print_lock:
+                        done_counter[0] += 1
+                        print(
+                            f"  [W{worker_id + 1} | {done_counter[0]}/{total_n}] [ERROR] #{t['n']:03d} {t['id']}: {exc}",
+                            flush=True,
+                        )
                 finally:
                     audio_np = None
-                    # Immediately delete temporary separated vocals to keep Colab disk clean
                     temp_vocals = item.get("temp_vocals_path")
                     if temp_vocals and isinstance(temp_vocals, Path):
                         temp_vocals.unlink(missing_ok=True)
+                    audio_q.task_done()
+
+        prod_thread = threading.Thread(target=producer, daemon=True)
+        prod_thread.start()
+
+        consumer_threads = [
+            threading.Thread(target=gpu_consumer, args=(w,), daemon=True)
+            for w in range(gw)
+        ]
+        for th in consumer_threads:
+            th.start()
+
+        prod_thread.join()
+        for th in consumer_threads:
+            th.join()
     finally:
-        free_vram(batched, model, label="after Stage 2 Whisper")
+        free_vram(*batched_pipes, *models, label="after Stage 2 Whisper")
 
 
 # ---------------------------------------------------------------------------
@@ -1133,6 +1195,7 @@ def run_pipeline(
     beam_size: int = WHISPER_BEAM_SIZE,
     asr_batch_size: int = 0,
     prefetch_workers: int = 4,
+    gpu_workers: int = 1,
     llm_model: str = LLM_MODEL,
     llm_chunk_size: int = LLM_CHUNK_SIZE,
     stage_batch_size: int = STAGE_BATCH_SIZE,
@@ -1248,6 +1311,7 @@ def run_pipeline(
             beam_size=beam_size,
             asr_batch_size=asr_batch_size,
             prefetch_workers=prefetch_workers,
+            gpu_workers=gpu_workers,
         )
         run_stage3_llm_cleanup(
             batch_items,
@@ -1328,13 +1392,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
     p.add_argument("--match", default=MATCH, help="Substring filter on title, artist, category, language, or ID")
     p.add_argument("--limit", type=int, default=LIMIT, help="Max pending tracks to process (0 = all)")
     p.add_argument("--fast", action="store_true", help="10x+ faster preset: large-v3-turbo, batched GPU inference, beam=1, skip Demucs & LLM cleanup")
-    p.add_argument("--l4-max", action="store_true", help="Max-speed preset tuned for L4 (22 GB VRAM + 55 GB RAM): large-v3-turbo float16, batch_size=32, 6 parallel RAM prefetch workers, single-pass Whisper")
+    p.add_argument("--l4-max", action="store_true", help="Max-speed preset tuned for L4 (22 GB VRAM + 55 GB RAM): 4 parallel GPU Whisper workers, batch_size=32, 12 RAM prefetch workers, large-v3-turbo float16")
     p.add_argument("--no-separate-vocals", action="store_true", help="Disable Stage 1 Demucs vocal separation for songs")
     p.add_argument("--no-llm-cleanup", action="store_true", help="Disable Stage 3 4-bit Qwen2.5-7B-Instruct cleanup")
     p.add_argument("--whisper-model", default="", help="faster-whisper model name (default: large-v3, or large-v3-turbo with --fast/--l4-max)")
     p.add_argument("--beam-size", type=int, default=0, help="Whisper beam size (default: 5, or 1 with --fast/--l4-max)")
     p.add_argument("--asr-batch-size", type=int, default=0, help="Batched Whisper GPU batch size (0 = auto: 16 on T4, 32 on L4, 48 on A100)")
-    p.add_argument("--prefetch-workers", type=int, default=0, help="Parallel CPU/RAM ffmpeg audio prefetch workers (default: 4, or 6 with --l4-max)")
+    p.add_argument("--gpu-workers", type=int, default=0, help="Concurrent Whisper GPU worker threads (default: 1, or 4 with --l4-max)")
+    p.add_argument("--prefetch-workers", type=int, default=0, help="Parallel CPU/RAM ffmpeg audio prefetch workers (default: 4, or 12 with --l4-max)")
     p.add_argument("--llm-model", default=LLM_MODEL, help="HuggingFace 4-bit LLM model (default: Qwen/Qwen2.5-7B-Instruct)")
     p.add_argument("--llm-chunk-size", type=int, default=LLM_CHUNK_SIZE, help="Cues per LLM prompt chunk")
     p.add_argument("--batch-size", type=int, default=STAGE_BATCH_SIZE, help="Tracks per staged batch")
@@ -1350,7 +1415,8 @@ def main() -> None:
     whisper_model = args.whisper_model or ("large-v3-turbo" if fast_mode else WHISPER_MODEL)
     beam_size = args.beam_size if args.beam_size > 0 else (1 if fast_mode else WHISPER_BEAM_SIZE)
     asr_batch_size = args.asr_batch_size if args.asr_batch_size > 0 else (32 if args.l4_max else 0)
-    prefetch_workers = args.prefetch_workers if args.prefetch_workers > 0 else (6 if args.l4_max else 4)
+    gpu_workers = args.gpu_workers if args.gpu_workers > 0 else (4 if args.l4_max else 1)
+    prefetch_workers = args.prefetch_workers if args.prefetch_workers > 0 else (12 if args.l4_max else 4)
     separate_vocals = False if (fast_mode or args.no_separate_vocals) else True
     use_llm_cleanup = False if (fast_mode or args.no_llm_cleanup) else True
     run_pipeline(
@@ -1366,6 +1432,7 @@ def main() -> None:
         beam_size=beam_size,
         asr_batch_size=asr_batch_size,
         prefetch_workers=prefetch_workers,
+        gpu_workers=gpu_workers,
         llm_model=args.llm_model,
         llm_chunk_size=args.llm_chunk_size,
         stage_batch_size=args.batch_size,
