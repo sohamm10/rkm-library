@@ -674,7 +674,43 @@ def run_stage1_vocal_separation(
 # Stage 2: Whisper Large-v3 Multi-Language ASR
 # ---------------------------------------------------------------------------
 
+def preload_cuda12_libs() -> None:
+    """Preload pip-installed NVIDIA CUDA 12 cublas/cudnn shared libs for ctranslate2 on Colab."""
+    import ctypes
+    import site
+
+    search_dirs: List[Path] = []
+    for base in site.getsitepackages() + [site.getusersitepackages()]:
+        b = Path(base)
+        if b.exists():
+            search_dirs.extend(sorted(b.glob("nvidia/*/lib")))
+    for sys_dir in (Path("/usr/local/cuda-12/lib64"), Path("/usr/local/cuda/lib64")):
+        if sys_dir.exists():
+            search_dirs.append(sys_dir)
+
+    patterns = (
+        "libcublasLt.so.12",
+        "libcublas.so.12",
+        "libcudnn.so.9",
+        "libcudnn_ops.so.9",
+        "libcudnn_cnn.so.9",
+    )
+    loaded = set()
+    for pat in patterns:
+        for d in search_dirs:
+            cand = d / pat
+            if cand.exists() and pat not in loaded:
+                try:
+                    ctypes.CDLL(str(cand), mode=ctypes.RTLD_GLOBAL)
+                    loaded.add(pat)
+                    break
+                except OSError:
+                    pass
+
+
 def load_whisper_model(model_name: str = WHISPER_MODEL, compute_type: str = WHISPER_COMPUTE_TYPE):
+    if has_cuda():
+        preload_cuda12_libs()
     from faster_whisper import WhisperModel
 
     if has_cuda():
