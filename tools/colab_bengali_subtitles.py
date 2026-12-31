@@ -889,17 +889,22 @@ def run_stage2_whisper_asr(
                     if dec_err is not None:
                         raise dec_err
                     if w_batched is not None and bs > 1:
-                        segments, info = w_batched.transcribe(
-                            audio_np,
+                        batched_kwargs = dict(
                             batch_size=bs,
                             language=req_lang,
                             beam_size=beam_size,
-                            vad_filter=not is_song,
+                            vad_filter=True,
                             initial_prompt=prompt,
                             no_speech_threshold=0.6,
                             compression_ratio_threshold=2.4,
                             log_prob_threshold=-1.0,
                         )
+                        if is_song:
+                            batched_kwargs["vad_parameters"] = {
+                                "threshold": 0.15,
+                                "min_silence_duration_ms": 1500,
+                            }
+                        segments, info = w_batched.transcribe(audio_np, **batched_kwargs)
                     else:
                         segments, info = w_model.transcribe(
                             audio_np,
