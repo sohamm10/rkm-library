@@ -1,0 +1,8 @@
+<!DOCTYPE html><meta charset=utf-8><title>t</title><pre id=o></pre><script>
+const id='1z6z0jsLqKHjqQ2FbQWcybBNbgbZ5tNI_',big='1Xn7HM6w0LC6beEs7wDBBor_gHBfrTFON';
+const L=(...a)=>o.textContent+=a.join(' ')+'\n';
+L('mp3',new Audio().canPlayType('audio/mpeg'));for(const k of ['no-cors','cors'])fetch(`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`,{mode:k,headers:k=='cors'?{Range:'bytes=0-99'}:{}}).then(r=>L('fetch',k,r.type,r.status,r.headers.get('content-type'))).catch(e=>L('fetch',k,e.message));fetch(`https://www.googleapis.com/drive/v3/files/${id}?alt=media`).then(async r=>L('api',r.status,(await r.text()).slice(0,300))).catch(e=>L('api',e.message));
+const U={ctl:'https://www.w3schools.com/html/horse.mp3',ctl2:'https://upload.wikimedia.org/wikipedia/commons/transcoded/c/c8/Example.ogg/Example.ogg.mp3',A:`https://drive.usercontent.google.com/download?id=${id}&export=download&confirm=t`,A2:`https://drive.usercontent.google.com/download?id=${big}&export=download&confirm=t`,B:`https://drive.google.com/uc?export=download&id=${id}`,C:`https://docs.google.com/uc?export=open&id=${id}`};
+for(const k in U){const a=new Audio();a.preload='auto';a.muted=true;a.onloadedmetadata=()=>{L(k,'META',a.duration,'seekable',a.seekable.length&&a.seekable.end(0));a.currentTime=a.duration*0.7;a.play().catch(e=>L(k,'playerr',e.name))};a.onseeked=()=>L(k,'seeked',a.currentTime);a.onplaying=()=>L(k,'playing',a.currentTime);a.onerror=()=>L(k,'ERR',a.error.code,a.error.message);a.src=U[k]}
+setTimeout(()=>L('done'),20000)
+</script>
