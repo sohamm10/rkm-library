@@ -3,138 +3,63 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="description" content="601 talks, chants and songs published by Advaita Ashrama, in one easy library.">
+<meta name="theme-color" content="#7a4526">
 <title>RKM Library</title>
-<style>
-:root,[data-sw=auto]{color-scheme:light dark;--bg:#f5f7f7;--card:#fff;--ink:#14282b;--mute:#566b6e;--line:#d7dfdf;--accent:#0b6269;--on:#fff;--tint:#deecec}
-@media(prefers-color-scheme:dark){:root,[data-sw=auto]{--bg:#0e1819;--card:#162425;--ink:#e6efee;--mute:#9bb0b1;--line:#2a3c3d;--accent:#78c9cb;--on:#082022;--tint:#1d3435}}
-:root[data-theme=himalayan-dawn],[data-sw=himalayan-dawn]{color-scheme:light;--bg:#fdf3f0;--card:#ffffff;--ink:#3b1f2b;--mute:#7a5763;--line:#efd9d6;--accent:#b0384f;--on:#ffffff;--tint:#fbe1df}
-:root[data-theme=lotus-pond],[data-sw=lotus-pond]{color-scheme:light;--bg:#f2f7f1;--card:#ffffff;--ink:#1d3327;--mute:#54695c;--line:#d3e0d3;--accent:#a82e68;--on:#ffffff;--tint:#f6e1ea}
-:root[data-theme=ganga-morning],[data-sw=ganga-morning]{color-scheme:light;--bg:#eef6fb;--card:#ffffff;--ink:#12304a;--mute:#4c677d;--line:#cfe0ec;--accent:#0f659c;--on:#ffffff;--tint:#d8eaf6}
-:root[data-theme=sandalwood],[data-sw=sandalwood]{color-scheme:light;--bg:#f7f0e4;--card:#fffaf1;--ink:#3a2917;--mute:#705b43;--line:#e2d3bb;--accent:#8a4b12;--on:#ffffff;--tint:#f0dfc3}
-:root[data-theme=jasmine],[data-sw=jasmine]{color-scheme:light;--bg:#fbfbf3;--card:#ffffff;--ink:#2b3018;--mute:#626949;--line:#e2e4cd;--accent:#586b0c;--on:#ffffff;--tint:#edf1d3}
-:root[data-theme=lavender-field],[data-sw=lavender-field]{color-scheme:light;--bg:#f6f3fc;--card:#ffffff;--ink:#2b2145;--mute:#655b80;--line:#ded6ee;--accent:#6940b5;--on:#ffffff;--tint:#e8dff8}
-:root[data-theme=mint-leaf],[data-sw=mint-leaf]{color-scheme:light;--bg:#effaf5;--card:#ffffff;--ink:#0f3328;--mute:#4b6c60;--line:#cbe5da;--accent:#08705a;--on:#ffffff;--tint:#d3f0e5}
-:root[data-theme=peacock-day],[data-sw=peacock-day]{color-scheme:light;--bg:#ecf8f9;--card:#ffffff;--ink:#0b2f3d;--mute:#47666f;--line:#c5e1e4;--accent:#006a78;--on:#ffffff;--tint:#cdecee}
-:root[data-theme=marigold],[data-sw=marigold]{color-scheme:light;--bg:#fff8e1;--card:#fffdf5;--ink:#3a2a00;--mute:#6f5d2b;--line:#ecdda8;--accent:#8f5200;--on:#ffffff;--tint:#ffe9a8}
-:root[data-theme=pearl-grey],[data-sw=pearl-grey]{color-scheme:light;--bg:#f3f4f6;--card:#ffffff;--ink:#1c2230;--mute:#5a6274;--line:#d9dce3;--accent:#39508f;--on:#ffffff;--tint:#e0e5f3}
-:root[data-theme=midnight-indigo],[data-sw=midnight-indigo]{color-scheme:dark;--bg:#0f1230;--card:#191d42;--ink:#e9eaff;--mute:#a5a9d6;--line:#2d3263;--accent:#a9b1ff;--on:#10133a;--tint:#262b5c}
-:root[data-theme=temple-lamp],[data-sw=temple-lamp]{color-scheme:dark;--bg:#1c110b;--card:#2a1b12;--ink:#fbeadb;--mute:#c3a58f;--line:#46301f;--accent:#ffb454;--on:#2a1600;--tint:#40291a}
-:root[data-theme=deep-forest],[data-sw=deep-forest]{color-scheme:dark;--bg:#0c1a12;--card:#14271c;--ink:#e2f2e6;--mute:#98b6a2;--line:#264232;--accent:#8fdc9f;--on:#06200f;--tint:#1d3a29}
-:root[data-theme=ochre-robe],[data-sw=ochre-robe]{color-scheme:dark;--bg:#24120a;--card:#341c10;--ink:#ffe9d9;--mute:#d0a78e;--line:#52301f;--accent:#ff9a5c;--on:#2c1000;--tint:#4a2817}
-:root[data-theme=peacock-night],[data-sw=peacock-night]{color-scheme:dark;--bg:#04181f;--card:#0a262f;--ink:#def4f6;--mute:#8fb6bd;--line:#17404b;--accent:#4fd8d0;--on:#00211f;--tint:#103a44}
-:root[data-theme=royal-plum],[data-sw=royal-plum]{color-scheme:dark;--bg:#1d0d22;--card:#2c1633;--ink:#f7e6fa;--mute:#c2a0ca;--line:#482a52;--accent:#eb9bf5;--on:#30063a;--tint:#41214b}
-:root[data-theme=crimson-dusk],[data-sw=crimson-dusk]{color-scheme:dark;--bg:#1f0b10;--card:#30131a;--ink:#ffe5e8;--mute:#cf9fa8;--line:#50232d;--accent:#ff8f9f;--on:#3a0410;--tint:#471d27}
-:root[data-theme=starlight],[data-sw=starlight]{color-scheme:dark;--bg:#0b0d12;--card:#151922;--ink:#eceff5;--mute:#9ea6b6;--line:#2a303d;--accent:#ffd76e;--on:#2a2000;--tint:#262a33}
-:root[data-theme=ocean-depth],[data-sw=ocean-depth]{color-scheme:dark;--bg:#061427;--card:#0d2038;--ink:#e0edff;--mute:#93acce;--line:#1d3a5c;--accent:#6cbcff;--on:#00203d;--tint:#153050}
-:root[data-theme=kaveri-stone],[data-sw=kaveri-stone]{color-scheme:dark;--bg:#1b1d1c;--card:#272a28;--ink:#efefe9;--mute:#acb0a8;--line:#3d423e;--accent:#c9d67a;--on:#1e2400;--tint:#363b31}
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 system-ui,sans-serif;padding-bottom:370px}
-main,header,footer,.bar{max-width:900px;margin:auto;padding-left:16px;padding-right:16px}
-header{padding-top:28px}h1{font:600 2rem/1.15 Georgia,serif;margin:0 0 4px}
-p{margin:0;color:var(--mute)}a{color:var(--accent)}
-.filters{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 10px}
-#q{grid-column:1/-1}
-input[type=search],select{width:100%;min-width:0;height:44px;padding:0 12px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:inherit}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.tools{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px}
-.chip{min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:8px}
-[aria-pressed=true]{background:var(--tint);color:var(--accent)}
-ul{list-style:none;margin:8px 0;padding:0;border-top:1px solid var(--line)}
-li{display:flex;align-items:center;border-bottom:1px solid var(--line)}
-li.on{background:var(--tint)}
-.play{flex:1;min-width:0;text-align:left;padding:10px 8px;display:grid;grid-template-columns:1fr auto;column-gap:12px}
-.play b{font-weight:600;overflow-wrap:anywhere}.play small{grid-column:1;color:var(--mute)}
-.play span{grid-row:1;grid-column:2;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
-.fav{width:44px;height:48px;font-size:20px;color:var(--mute)}.fav[aria-pressed=true]{background:none;color:var(--accent)}
-.empty{padding:32px 8px}footer{padding-top:20px;font-size:.875rem}
-#player{position:fixed;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
-#now{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#msg{font-size:.875rem;min-height:1.3em}
-iframe{width:100%;height:200px;margin:6px 0;display:block;border:0;border-radius:8px;background:#000}
-@media(max-width:560px){.filters{grid-template-columns:1fr 1fr}#c{grid-column:1/-1}}
-.ctl{display:flex;gap:6px}.ctl>*{flex:1;min-width:0;height:44px;padding:0 4px;border:1px solid var(--line);border-radius:8px;font-size:.875rem}
-.ctl a{display:grid;place-items:center;text-decoration:none}
-.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
-dialog{width:min(640px,calc(100% - 24px));max-height:85vh;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink)}
-dialog::backdrop{background:#0009}dialog h2{font:600 1.35rem Georgia,serif;margin:0}
-#themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
-.sw{min-height:76px;padding:10px;text-align:left;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;font-size:.875rem}
-.sw[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 0 0 3px var(--accent)}
-.sw i{display:flex;height:22px;margin-bottom:8px;border-radius:4px;overflow:hidden}.sw i *{flex:1}
-</style>
-<script>try{const t=JSON.parse(localStorage.getItem('rkm.theme'));if(t)document.documentElement.dataset.theme=t}catch{}</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237a4526'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23ffc65c'/%3E%3Cpath d='M16 16L21 8' stroke='%23b3160c' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+<script src="themes.js"></script>
 </head>
 <body>
-<header class="top"><div><h1>RKM Library</h1><p>Talks, chants and songs from Advaita Ashrama</p></div><button class="chip" id="themeBtn">Themes</button></header>
-<dialog id="dlg" aria-labelledby="dt"><div class="tools"><h2 id="dt">Choose a theme</h2><button class="chip" id="dx">Done</button></div><div id="themes"></div></dialog>
-<main>
-<div class="filters">
-<input id="q" type="search" placeholder="Search title or artist" aria-label="Search title or artist">
-<select id="c" aria-label="Category"></select><select id="a" aria-label="Artist"></select><select id="l" aria-label="Language"></select>
-</div>
-<div class="tools"><p id="count" role="status"></p><button class="chip" id="favs" aria-pressed="false">Favourites</button></div>
-<ul id="list"></ul><p class="empty" id="empty" hidden>No tracks match. Try clearing the search or filters.</p>
-</main>
-<footer><p>Recordings are published by <a href="https://advaitaashrama.org/all-audio-downloads/">Advaita Ashrama</a> and stream from its Google Drive links. Rights remain with the publisher and artists.</p></footer>
-<section id="player" aria-label="Player" hidden><div class="bar">
-<div id="now"></div><p id="msg" role="status"></p>
-<iframe id="fr" title="Google Drive audio player" allow="autoplay; encrypted-media" allowfullscreen></iframe>
-<div class="ctl"><button id="prev">Previous</button><button id="next">Next</button><button id="shuf" aria-pressed="false">Shuffle</button>
-<a id="open" target="_blank" rel="noopener">Drive ↗</a></div>
-</div></section>
-<script src="tracks.js"></script>
-<script>
-const $=i=>document.getElementById(i),T=window.TRACKS||[];
-const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
-const store=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-const fav=new Set(load('rkm.fav',[]));
-let view=[],queue=[],cur=null,onlyFav=false,shuffle=false,hist=[];
-const dur=d=>{const m=/^(\d+):(\d+)$/.exec(d);return !m?d:+m[1]?`${+m[1]} h ${+m[2]} min`:`${+m[2]} min`};
-function fill(id,key,label){
-  const n={};T.forEach(t=>{if(t[key])n[t[key]]=(n[t[key]]||0)+1});
-  $(id).append(new Option(label,''),...Object.keys(n).sort((x,y)=>x.localeCompare(y)).map(k=>new Option(`${k} (${n[k]})`,k)));
-}
-function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
-function mark(){for(const li of $('list').children)li.classList.toggle('on',!!cur&&li.dataset.id===cur.id)}
-function render(){
-  const w=$('q').value.toLowerCase().split(/\s+/).filter(Boolean),c=$('c').value,a=$('a').value,l=$('l').value;
-  view=T.filter(t=>(!c||t.c===c)&&(!a||t.a===a)&&(!l||t.l===l)&&(!onlyFav||fav.has(t.id))&&w.every(x=>(t.t+' '+t.a+' '+t.c).toLowerCase().includes(x)));
-  $('list').replaceChildren(...view.map(t=>{
-    const li=el('li'),p=el('button','play'),f=el('button','fav');li.dataset.id=t.id;
-    p.append(el('b','',t.t),el('span','',dur(t.d)),el('small','',[t.a,t.c,t.l].filter(Boolean).join(' · ')));
-    p.onclick=()=>{queue=view.slice();hist=[];play(t)};
-    const sync=()=>{const on=fav.has(t.id);f.textContent=on?'★':'☆';f.setAttribute('aria-pressed',on)};
-    f.setAttribute('aria-label','Favourite '+t.t);sync();
-    f.onclick=()=>{fav.has(t.id)?fav.delete(t.id):fav.add(t.id);store('rkm.fav',[...fav]);onlyFav?render():sync()};
-    li.append(p,f);return li}));
-  $('count').textContent=`${view.length} of ${T.length} tracks`;$('empty').hidden=!!view.length;mark();
-}
-function play(t,back){
-  if(cur&&!back)hist.push(cur);cur=t;$('player').hidden=false;$('now').textContent=t.t;$('msg').textContent=[t.a,'Loading can take a moment'].filter(Boolean).join(' · ');
-  const o=$('fr'),f=o.cloneNode();f.src=`https://drive.google.com/file/d/${t.id}/preview`;o.replaceWith(f);$('open').href=`https://drive.google.com/file/d/${t.id}/view`;mark();
-}
-function step(d){
-  if(!cur||!queue.length)return;
-  if(d<0&&hist.length)return play(hist.pop(),true);
-  const i=queue.indexOf(cur);let j=i+d;
-  if(shuffle&&d>0&&queue.length>1)do j=Math.floor(Math.random()*queue.length);while(j===i);
-  if(queue[j])play(queue[j],d<0);
-}
-$('prev').onclick=()=>step(-1);$('next').onclick=()=>step(1);
-$('shuf').onclick=e=>{shuffle=!shuffle;e.currentTarget.setAttribute('aria-pressed',shuffle)};
-$('favs').onclick=e=>{onlyFav=!onlyFav;e.currentTarget.setAttribute('aria-pressed',onlyFav);render()};
-const THEMES=["Himalayan Dawn", "Lotus Pond", "Ganga Morning", "Sandalwood", "Jasmine", "Lavender Field", "Mint Leaf", "Peacock Day", "Marigold", "Pearl Grey", "Midnight Indigo", "Temple Lamp", "Deep Forest", "Ochre Robe", "Peacock Night", "Royal Plum", "Crimson Dusk", "Starlight", "Ocean Depth", "Kaveri Stone"];
-function setTheme(k){if(k)document.documentElement.dataset.theme=k;else delete document.documentElement.dataset.theme;store('rkm.theme',k);for(const b of $('themes').children)b.setAttribute('aria-pressed',b.dataset.sw===(k||'auto'))}
-$('themes').append(...['Match my device',...THEMES].map((n,i)=>{
-  const k=i?n.toLowerCase().replaceAll(' ','-'):'',b=el('button','sw'),s=el('i');b.dataset.sw=k||'auto';s.setAttribute('aria-hidden','true');
-  for(const v of ['accent','tint','card','ink']){const x=el('span');x.style.background=`var(--${v})`;s.append(x)}
-  b.append(s,n);b.onclick=()=>setTheme(k);return b}));
-setTheme(document.documentElement.dataset.theme||'');
-$('themeBtn').onclick=()=>$('dlg').showModal();$('dx').onclick=()=>$('dlg').close();
-$('dlg').onclick=e=>{if(e.target===$('dlg'))$('dlg').close()};
-fill('c','c','All categories');fill('a','a','All artists');fill('l','l','All languages');
-$('q').oninput=render;['c','a','l'].forEach(i=>$(i).onchange=render);render();
-</script>
+<a class="skip" href="#main">Skip to recordings</a>
+<header id="top">
+  <div class="wrap row1">
+    <a class="brand" href="#home" aria-label="RKM Library, home"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="var(--lamp)" stroke="var(--metal)" stroke-width="2.5"/><path d="M6 16a10 10 0 0 1 20 0" fill="none" stroke="var(--lampink)" stroke-width="2" stroke-dasharray="1.4 2.5"/><path d="M16 17L21 8" stroke="var(--needle)" stroke-width="2.4" stroke-linecap="round"/><circle cx="16" cy="17" r="2.4" fill="var(--lampink)"/></svg><b>RKM Library</b></a>
+    <div class="search"><input id="q" type="search" placeholder="Search recordings" aria-label="Search by title, speaker or collection" enterkeyhint="search" autocomplete="off"></div>
+    <button class="hbtn" id="lookBtn">Themes</button>
+  </div>
+  <nav class="band" aria-label="Sections"><div class="wrap" id="tabs">
+    <a href="#home">Home</a><a href="#all">All</a><a href="#collections">Collections</a><a href="#speakers">Speakers</a><a href="#saved">Saved</a><a href="#recent">Recent</a>
+  </div></nav>
+</header>
+<main id="main" class="wrap" tabindex="-1"></main>
+<footer class="wrap"><p>Recordings are published by <a href="https://advaitaashrama.org/all-audio-downloads/">Advaita Ashrama</a> and stream from its Google Drive. Rights remain with the publisher and artists.</p></footer>
+
+<section id="bar" aria-label="Player" hidden>
+  <div id="barp" aria-hidden="true"><i></i></div>
+  <div class="wrap">
+    <button id="barOpen" aria-label="Open the full player"><span id="barArt" aria-hidden="true"></span><span class="tt"><b id="barT"></b><small id="barS"></small></span></button>
+    <button class="kb" id="barPlay"></button><button class="kb" id="barStop" aria-label="Stop"></button><button class="kb wide" id="barNext" aria-label="Next recording"></button>
+  </div>
+</section>
+
+<section id="deck" role="dialog" aria-modal="true" aria-label="Full player" inert>
+  <div class="deckin">
+    <div class="deckhead"><button class="hbtn" id="deckClose">Close player</button><button class="hbtn" id="queueBtn">Up next</button></div>
+    <div id="art" aria-hidden="true"></div>
+    <div class="title"><h2 id="dT"></h2><p id="dS"></p></div>
+    <p id="msg" role="status"></p>
+    <div id="gbox" hidden></div>
+    <div id="dialbox">
+      <div class="dial"><div class="ticks" aria-hidden="true"></div><input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in recording"></div>
+      <div class="times"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div>
+    </div>
+    <div class="keys" id="keys"></div>
+    <div class="knobs" id="knobs"></div>
+  </div>
+</section>
+
+<dialog id="look" aria-labelledby="lh"><div class="dh"><h2 id="lh">Themes</h2><button class="btn" data-x>Done</button></div>
+  <div id="themes" class="tgrid"></div>
+  <h3>Background</h3><div id="texs" class="chips"></div>
+  <h3>Player machine</h3><div id="machs" class="chips"></div>
+  <h3>Reading size</h3><div class="chips"><button class="chip" id="big">Larger text</button></div>
+</dialog>
+<dialog id="menu" aria-labelledby="mh"><div class="dh"><h2 id="mh"></h2><button class="btn" data-x>Close</button></div><div id="mitems" class="mlist"></div></dialog>
+<dialog id="queue" aria-labelledby="qh"><div class="dh"><h2 id="qh">Up next</h2><button class="btn" data-x>Close</button></div><ol id="qlist"></ol></dialog>
+<div id="toast" role="status"></div>
+<audio id="au" preload="metadata"></audio>
+<script src="config.js"></script><script src="tracks.js"></script><script src="machines.js"></script><script src="app.js"></script>
 </body>
 </html>
