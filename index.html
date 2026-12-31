@@ -8,8 +8,8 @@
 <meta name="theme-color" content="#7a4526">
 <title>RKM Library</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237a4526'/%3E%3Ccircle cx='16' cy='16' r='10' fill='%23ffc65c'/%3E%3Cpath d='M16 16L21 8' stroke='%23b3160c' stroke-width='2.5' stroke-linecap='round'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css">
-<script src="themes.js"></script>
+<link rel="stylesheet" href="style.css?v=5">
+<script src="themes.js?v=5"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to recordings</a>
@@ -30,23 +30,37 @@
   <div id="barp" aria-hidden="true"><i></i></div>
   <div class="wrap">
     <button id="barOpen" aria-label="Open the full player"><span id="barArt" aria-hidden="true"></span><span class="tt"><b id="barT"></b><small id="barS"></small></span></button>
-    <button class="kb" id="barPlay"></button><button class="kb" id="barStop" aria-label="Stop"></button><button class="kb wide" id="barNext" aria-label="Next recording"></button>
+    <span id="barTime" aria-hidden="true"></span>
+    <button class="bb wide" data-act="prev" aria-label="Previous recording"></button>
+    <button class="bb play" data-act="play"></button>
+    <button class="bb" data-act="stop" aria-label="Stop"></button>
+    <button class="bb wide" data-act="next" aria-label="Next recording"></button>
   </div>
 </section>
 
 <section id="deck" role="dialog" aria-modal="true" aria-label="Full player" inert>
   <div class="deckin">
-    <div class="deckhead"><button class="hbtn" id="deckClose">Close player</button><button class="hbtn" id="queueBtn">Up next</button></div>
+    <div class="deckhead"><button class="rb" id="deckClose" aria-label="Close player"></button><p>Playing from<b id="dFrom"></b></p><button class="rb" id="queueBtn" aria-label="Up next"></button></div>
     <div id="art" aria-hidden="true"></div>
-    <div class="title"><h2 id="dT"></h2><p id="dS"></p></div>
-    <p id="msg" role="status"></p>
-    <div id="gbox" hidden></div>
-    <div id="dialbox">
-      <div class="dial"><div class="ticks" aria-hidden="true"></div><input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in recording"></div>
-      <div class="times"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div>
+    <div class="plate">
+      <div class="title"><div><h2 id="dT"></h2><p id="dS"></p></div><button class="rb" id="dFav"></button></div>
+      <div id="gbox" hidden></div>
+      <div id="dialbox">
+        <div class="dial"><i class="buf"></i><i class="lit"></i><div class="ticks" aria-hidden="true"></div><i class="needle"></i><input id="seek" type="range" min="0" max="1000" value="0" step="1" aria-label="Position in recording"><output id="bub" aria-hidden="true"></output></div>
+        <div class="times"><button data-act="back" aria-label="Back 15 seconds"></button><span id="tNow">0:00</span><span id="msg" role="status"></span><span id="tEnd">0:00</span><button data-act="fwd" aria-label="Forward 30 seconds"></button></div>
+      </div>
+      <p id="gmsg"></p>
+      <div class="trans">
+        <button class="tb" data-act="stop"><i></i><span>Stop</span></button>
+        <button class="tb" data-act="prev"><i></i><span>Previous</span></button>
+        <button class="big" data-act="play"></button>
+        <button class="tb" data-act="next"><i></i><span>Next</span></button>
+        <button class="tb" data-act="repeat"><i></i><span></span></button>
+      </div>
+      <div class="opts">
+        <button data-act="rate">Speed<b></b></button><button data-act="sleep">Sleep<b></b></button><button data-act="shuffle">Shuffle<b></b></button><button data-act="share">Share<b>Link</b></button>
+      </div>
     </div>
-    <div class="keys" id="keys"></div>
-    <div class="knobs" id="knobs"></div>
   </div>
 </section>
 
@@ -60,6 +74,6 @@
 <dialog id="queue" aria-labelledby="qh"><div class="dh"><h2 id="qh">Up next</h2><button class="btn" data-x>Close</button></div><ol id="qlist"></ol></dialog>
 <div id="toast" role="status"></div>
 <audio id="au" preload="metadata"></audio>
-<script src="config.js"></script><script src="tracks.js"></script><script src="machines.js"></script><script src="app.js"></script>
+<script src="config.js?v=5"></script><script src="tracks.js?v=5"></script><script src="machines.js?v=5"></script><script src="app.js?v=5"></script>
 </body>
 </html>
