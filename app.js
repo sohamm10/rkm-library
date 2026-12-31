@@ -154,7 +154,11 @@ au.ontimeupdate=()=>{progress();if(Date.now()-savedAt>5000){savedAt=Date.now();s
 au.onplaying=()=>{busy(0);$('msg').textContent='';ui()};au.onpause=()=>{savePos();ui()};au.onplay=()=>ui();au.onwaiting=()=>{if(!au.paused){busy(1);$('msg').textContent='Tuning in…'}};au.oncanplay=()=>busy(0);au.onprogress=()=>progress();au.onloadedmetadata=()=>progress();
 au.onended=()=>{delete pos[cur.id];setPref('pos',pos);if(sleepEnd){setSleep(0);return stop()}if(repeat===2){au.currentTime=0;return au.play()}step(1,true)};
 au.onerror=()=>{if(!cur||!au.getAttribute('src'))return;if(!navigator.onLine){busy(0);$('msg').textContent='You are offline';au.removeAttribute('src');return ui()}
-  au.removeAttribute('src');embed(cur);$('gmsg').textContent='Google did not allow direct play for this one. Press play inside the box.';openDeck();ui()};
+  busy(0);au.removeAttribute('src');embed(cur);$('gmsg').textContent='Google did not allow direct play for this one. Press play inside the box.';why(cur);openDeck();ui()};
+/* Ask Google why it refused, and show its reason code */
+async function why(t){let c='';try{const r=await fetch(`https://www.googleapis.com/drive/v3/files/${t.id}?alt=media&key=${encodeURIComponent(KEY)}`,{headers:{Range:'bytes=0-99'}});
+    if(r.ok)c='file reachable, '+r.status+' '+(r.headers.get('content-type')||'');else{const j=await r.json().catch(()=>null),e=j&&j.error;c=r.status+' '+((e&&(e.details||[]).map(d=>d.reason).filter(Boolean)[0])||(e&&e.errors&&e.errors[0]&&e.errors[0].reason)||'')}}catch(e){c='no answer from Google'}
+  if(cur===t&&frame)$('gmsg').textContent+=` (Reason: ${c.trim()})`}
 $('seek').oninput=()=>{const D=au.duration||0,p=$('seek').value/1000;seeking=true;deckCss('--p',p);$('bub').textContent=$('tNow').textContent=clock(p*D);$('tEnd').textContent='-'+clock(D-p*D);$('dialbox').classList.add('scrub')};
 $('seek').onchange=()=>{if(au.duration)au.currentTime=$('seek').value/1000*au.duration;seeking=false;$('dialbox').classList.remove('scrub');progress()};
 $('barp').onclick=e=>{if(mode==='audio'&&au.duration)au.currentTime=e.clientX/innerWidth*au.duration};
