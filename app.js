@@ -254,10 +254,10 @@ function buildLook(){
 /* ---------- Settings ---------- */
 function drawSet(){
   const big=!!getPref('big',false),f=getPref('font',''),c=getPref('fontCustom',null);$('big').setAttribute('aria-pressed',big);$('norm').setAttribute('aria-pressed',!big);
-  const pick=k=>()=>{setPref('font',k);look();drawSet()},card=(k,name,note,fam)=>h('button',{cls:'fc','aria-pressed':f===k,onclick:pick(k)},h('b',{style:`font-family:"${fam}"`},name),h('small',{},note));
+  const pick=k=>()=>{setPref('font',k);look();drawSet()},card=(k,name,note,fam)=>h('button',{cls:'fc','aria-pressed':f===k,onclick:pick(k)},h('b',{style:`font-family:"${fam}"`},name),note?h('small',{},note):null);
   const th=THEMES.find(t=>t.id===document.documentElement.dataset.look),tf=x=>x.replace(/'/g,'');
   $('fonts').replaceChildren(card('','Theme default',`Changes with each theme. Now ${tf(th.fd)}${th.fd===th.fb?'':' and '+tf(th.fb)}`,tf(th.fd)),card('site','Site default',SITE_FONT+' on every theme',SITE_FONT),
-    ...(c?[card('custom',c.name,'Your own font',c.kind==='file'?'My font':c.name)]:[]),...FONTS.map(n=>card(n,n,'Om Shanti, Peace, 108',n)));
+    ...(c?[card('custom',c.name,'Your own font',c.kind==='file'?'My font':c.name)]:[]),...FONTS.map(n=>card(n,n,'',n)));
   window.Subs?.ui()}
 $('big').onclick=()=>{setPref('big',true);look();drawSet()};$('norm').onclick=()=>{setPref('big',false);look();drawSet()};
 $('setBtn').onclick=()=>{const c=getPref('fontCustom',null);if(c)loadCustomFont(c).catch(()=>{});$('fmsg').textContent='';drawSet();$('settings').showModal()};

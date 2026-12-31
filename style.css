@@ -292,9 +292,9 @@ dialog h3{font-size:1.15rem;margin:24px 0 10px}
 .chip i{width:26px;height:26px;border-radius:4px;background-color:var(--bg);background-image:var(--tex);background-size:90px;border:1px solid #0005}
 .note{color:var(--mute);margin-bottom:10px;max-width:62ch}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:9px}
-.fc{text-align:left;padding:11px 13px;min-height:72px;background:var(--card);color:var(--cink);border:1.5px solid color-mix(in srgb,var(--cink) 34%,var(--card));border-radius:min(var(--r),12px)}
+.fc{text-align:left;padding:11px 13px;min-height:54px;background:var(--card);color:var(--cink);border:1.5px solid color-mix(in srgb,var(--cink) 34%,var(--card));border-radius:min(var(--r),12px)}
 .fc:nth-child(-n+2){min-height:96px}
-.fc b{display:block;font-weight:500;font-size:1.18rem;line-height:1.25}
+.fc b{display:block;font-weight:500;font-size:1.08rem;line-height:1.25;overflow-wrap:normal}
 .fc small{display:block;margin-top:3px;color:var(--cmute);font-size:.85rem;line-height:1.25}
 .fc[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent);box-shadow:0 0 0 2px var(--metal)}
 .fc[aria-pressed=true] small{color:inherit}
