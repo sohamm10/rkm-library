@@ -11,9 +11,9 @@ const isEnglish=x=>{const all=(x.match(/\p{L}/gu)||[]).length,lat=(x.match(/[A-Z
 /* A short text stretched over minutes means the model skipped speech there */
 const sound=c=>!/\uFFFD/.test(c.x)&&!loops(c.x)&&!(c.b-c.a>45&&c.x.length/(c.b-c.a)<6)&&/[A-Za-z]{2}/.test(c.x)&&(c.x.match(/[^\x00-\u024F\u1E00-\u1EFF\u2000-\u206F]/g)||[]).length<c.x.length*.1;
 function judge(cues,D){
-  const chars=cues.reduce((n,c)=>n+c.x.length,0);let good=chars>200&&isEnglish(cues.map(c=>c.x).join(' '))?cues.filter(sound):[];
-  /* Real talk runs at 9 or more letters a second. Invented text over speech the model did not follow is thinner. */
-  const thin=good.length&&good.reduce((n,c)=>n+c.x.length,0)/good.reduce((n,c)=>n+c.b-c.a,0)<9,english=good.length>0&&!thin;if(thin)good=[];
+  const chars=cues.reduce((n,c)=>n+c.x.length,0);let good=chars>200&&isEnglish(cues.map(c=>c.x).join(' '))?cues.filter(c=>sound(c)&&(words(c.x).length<10||isEnglish(c.x))):[];
+  /* Real talk runs at 7 or more letters a second. Invented text over speech the model did not follow is thinner. */
+  const thin=good.length&&good.reduce((n,c)=>n+c.x.length,0)/good.reduce((n,c)=>n+c.b-c.a,0)<7,english=good.length>0&&!thin;if(thin)good=[];
   const spans=[];for(const c of good){const l=spans[spans.length-1];l&&c.a<=l[1]+20?l[1]=Math.max(l[1],c.b):spans.push([c.a,c.b])}
   if(spans[0]?.[0]<20)spans[0][0]=0;
   const held=spans.reduce((n,s)=>n+s[1]-s[0],0),total=D||(cues.length?cues[cues.length-1].b:0);

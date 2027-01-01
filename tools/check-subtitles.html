@@ -3,7 +3,7 @@
 <style>body{font:16px/1.45 Georgia,serif;margin:0 auto;max-width:900px;padding:20px;background:#f4ead2;color:#2c170c}h1{font-size:1.5rem}table{border-collapse:collapse;width:100%;margin:14px 0}td,th{border-bottom:1px solid #c9b48d;padding:6px;text-align:left;vertical-align:top}a{color:#7a1f14}details{margin:14px 0}summary{cursor:pointer;min-height:44px}pre{white-space:pre-wrap}</style></head>
 <body><h1>Subtitle check</h1><p>Reads every subtitle file on Google Drive and applies the same test as the player. Files that fail are not shown to listeners. Correct one, save it as subs/&lt;id&gt;.vtt, and add its id to subs/index.json to show it.</p>
 <p id="now" role="status">Starting…</p><table id="sum"></table><div id="lists"></div>
-<script src="../config.js"></script><script src="../tracks.js"></script><script src="../subtext.js?v=13"></script>
+<script src="../config.js"></script><script src="../tracks.js"></script><script src="../subtext.js?v=14"></script>
 <script>
 (async()=>{
 const $=i=>document.getElementById(i),K=encodeURIComponent(window.DRIVE_API_KEY||''),S=window.SubText,api='https://www.googleapis.com/drive/v3/files',el=(t,x,...k)=>{const e=document.createElement(t);if(x)e.textContent=x;e.append(...k);return e};
