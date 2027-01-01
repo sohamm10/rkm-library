@@ -7,12 +7,12 @@
 <script>
 (async()=>{
 const $=i=>document.getElementById(i),K=encodeURIComponent(window.DRIVE_API_KEY||''),S=window.SubText,api='https://www.googleapis.com/drive/v3/files',el=(t,x,...k)=>{const e=document.createElement(t);if(x)e.textContent=x;e.append(...k);return e};
-const sleep=m=>new Promise(r=>setTimeout(r,m)),get=async u=>{for(let i=0;;i++){const r=await fetch(u,{referrer:new URL('../',location.href).href}).catch(()=>null);if(r?.ok)return r;const e=(await r?.json().catch(()=>null))?.error;if(i>3)throw Error(`Google answered ${r?r.status:'nothing'} ${e?.details?.find(d=>d.reason)?.reason||e?.errors?.[0]?.reason||''}`);await sleep(1500*(i+1))}};
+const sleep=m=>new Promise(r=>setTimeout(r,m)),get=async u=>{for(let i=0;;i++){const r=await fetch(u,{referrer:new URL('../',location.href).href}).catch(()=>null);if(r?.ok)return r;const e=(await r?.json().catch(()=>null))?.error;if(i>5)throw Error(`Google answered ${r?r.status:'nothing'} ${e?.details?.find(d=>d.reason)?.reason||e?.errors?.[0]?.reason||''}`);await sleep(2500*(i+1))}};
 const dirs=(await(await fetch('../subs/drive_folders.json')).json()).categories;
 const have=new Map,res=[];
 try{for(const[c,f]of Object.entries(dirs)){$('now').textContent='Listing '+c;let p='';do{const d=await(await get(`${api}?q=${encodeURIComponent(`'${f}' in parents and trashed=false`)}&fields=files(id,name,size),nextPageToken&pageSize=1000&key=${K}${p?'&pageToken='+encodeURIComponent(p):''}`)).json();for(const x of d.files)if(x.name.endsWith('.vtt'))have.set(x.name.slice(0,-4),x);p=d.nextPageToken}while(p)}}catch(e){$('now').textContent='Stopped: '+e.message;return}
 const q=[...TRACKS];let n=0;
-await Promise.all(Array.from({length:8},async()=>{for(let t;t=q.shift();){const f=have.get(t.id),D=t.d.split(':').reduce((a,x)=>a*60+ +x,0)*60;let s='missing',j=null,x='',k=0,er='';
+await Promise.all(Array.from({length:3},async()=>{for(let t;t=q.shift();){const f=have.get(t.id),D=t.d.split(':').reduce((a,x)=>a*60+ +x,0)*60;let s='missing',j=null,x='',k=0,er='';
   if(f)try{x=await(await get(`${api}/${f.id}?alt=media&key=${K}`)).text();const c=S.parse(x);k=c.length;j=S.judge(c,D);const all=c.map(y=>y.x).join('');s=!c.length?'empty':j.english?(j.part>.93?'shown, complete':'shown, with gaps'):/[\u0980-\u09FF]/.test(all)?'held, Bengali script':/[\u0900-\u097F]/.test(all)?'held, Hindi script':'held, other'}catch(e){s='error';er=e.message}
   res.push({t,f,s,j,k,er,x:S.parse(x)});$('now').textContent=`Checked ${++n} of ${TRACKS.length}`}}));
 const cats=[...new Set(TRACKS.map(t=>t.c))],st=['shown, complete','shown, with gaps','held, Bengali script','held, Hindi script','held, other','empty','missing','error'];
