@@ -1,7 +1,8 @@
 /* Subtitles. Off until the listener turns them on.
    1. If subs/<recording id>.vtt exists (made with tools/make_subtitles.py), it is shown.
    2. Otherwise, if a Drive API key is set, the category's subtitles folder on Google Drive (from subs/drive_folders.json) is checked for a .vtt file.
-   3. If not, the recording is in English, and the listener agrees, their own device writes subtitles while the recording plays:
+      It is shown only if subtext.js finds it reads well; good files in other languages go in subs/ after correction.
+   3. If not, or where it has gaps, and the recording is in English, and the listener agrees, their own device writes subtitles while the recording plays:
       a small piece of the MP3 is fetched, decoded, and given to a Whisper speech model in subworker.js.
       Tried on Bengali songs, that model writes nonsense, so other languages need a prepared file. */
 (()=>{
@@ -9,16 +10,15 @@
 const{au,h,toast,KEY,clock,cur,mode}=window.RKM,$=i=>document.getElementById(i);
 const PIECE=28,AHEAD=150,model='base',driveCache=new Map;
 let on=getPref('subs',false),agreed=getPref('subsAuto',false);
-let track=null,cues=[],done=[],ready=false,failed='',busy=false,note='',index=null,driveFolders=null,token=0,active=-1,held=0,took=0,worker=null,wait=null,hdr=null;
+let track=null,cues=[],done=[],ready=false,failed='',busy=false,note='',index=null,driveFolders=null,token=0,active=-1,held=0,took=0,worker=null,wait=null,hdr=null,rough=false,english=false;
 const open=()=>$('deck').classList.contains('open');
 const lang=t=>getPref('subsLang',{})[t.id]||t.l||(/^(Songs|Cultural Program)$/.test(t.c)?'Bengali':/Ramacharitmanas/.test(t.c)?'Hindi':'English');
-const canWrite=t=>lang(t)==='English';
-const cacheKey=t=>`sub:${t.id}:${model}:${lang(t)}`;
+const canWrite=t=>english||!rough&&lang(t)==='English';
+const cacheKey=t=>`sub:${t.id}:${model}:${english?'fill':lang(t)}`;
 const say=s=>{note=s;$('subMsg').textContent=s};
 
 /* ---------- Files ---------- */
-const sec=s=>s.split(':').reduce((a,x)=>a*60+parseFloat(x.replace(',','.')),0);
-const parse=v=>v.replace(/\r/g,'').split(/\n\n+/).map(b=>{const m=/([\d:.,]+)\s*-->\s*([\d:.,]+)[^\n]*\n([\s\S]+)/.exec(b);return m&&{a:sec(m[1]),b:sec(m[2]),x:m[3].replace(/<[^>]+>/g,'').replace(/\n/g,' ').trim()}}).filter(c=>c&&c.x);
+const{parse,judge,lines}=window.SubText;
 async function driveFiles(fid){
   if(driveCache.has(fid))return driveCache.get(fid);
   const m=new Map,q=encodeURIComponent(`'${fid}' in parents and trashed=false`),k=encodeURIComponent(KEY);let page='';
@@ -34,15 +34,16 @@ async function driveFiles(fid){
 
 async function load(){
   const t=cur();if(!t||!on||!open()||t===track&&!failed)return;
-  const me=++token;track=t;cues=[];done=[];ready=false;failed='';hdr=null;took=0;active=-1;say('');draw();
+  const me=++token;track=t;cues=[];done=[];ready=rough=english=false;failed='';hdr=null;took=0;active=-1;say('');draw();
   index??=await fetch('subs/index.json',{cache:'no-cache'}).then(r=>r.ok?r.json():[]).catch(()=>[]);if(me!==token)return;
-  if(index.includes(t.id)){const v=await fetch(`subs/${t.id}.vtt`).then(r=>r.ok?r.text():'').catch(()=>'');if(me!==token)return;if(v){cues=parse(v);ready=cues.length>0}}
+  if(index.includes(t.id)){const v=await fetch(`subs/${t.id}.vtt`).then(r=>r.ok?r.text():'').catch(()=>'');if(me!==token)return;if(v){cues=lines(parse(v));ready=cues.length>0}}
   if(!ready&&KEY){
     driveFolders??=await fetch('subs/drive_folders.json',{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>({}));if(me!==token)return;
     const fid=driveFolders?.categories?.[t.c],m=fid&&await driveFiles(fid);if(me!==token)return;
     const vid=m&&(m.get(t.id)||[...m].find(([k])=>k.includes(t.id))?.[1]);
-    if(vid){const v=await fetch(`https://www.googleapis.com/drive/v3/files/${vid}?alt=media&key=${encodeURIComponent(KEY)}`).then(r=>r.ok?r.text():'').catch(()=>'');if(me!==token)return;if(v){cues=parse(v);ready=cues.length>0}}}
-  if(!ready&&canWrite(t)){const c=await kv.get(cacheKey(t));if(me!==token)return;if(c){cues=c.cues;done=c.done}}
+    if(vid){const v=await fetch(`https://www.googleapis.com/drive/v3/files/${vid}?alt=media&key=${encodeURIComponent(KEY)}`).then(r=>r.ok?r.text():'').catch(()=>'');if(me!==token)return;if(v){
+      const j=judge(parse(v),t.min*60);rough=!j.english;if(j.english){english=true;cues=lines(j.good);done=j.spans.map(s=>[...s]);ready=j.part>.93}}}}
+  if(!ready&&canWrite(t)){const c=await kv.get(cacheKey(t));if(me!==token)return;if(c&&(!english||c.cues.length>=cues.length)){cues=c.cues;done=c.done}}
   draw();pump()}
 function restart(){track=null;token++;load()}
 
@@ -50,7 +51,7 @@ function restart(){track=null;token++;load()}
 const covered=x=>{for(const[a,b]of done)if(x>=a-.05&&x<b-.05)return b;return null};
 const addDone=(a,b)=>{done.push([a,b]);done.sort((x,y)=>x[0]-y[0]);const o=[];for(const d of done){const l=o[o.length-1];l&&d[0]<=l[1]+.3?l[1]=Math.max(l[1],d[1]):o.push([...d])}done=o};
 function ask(msg,move,progress){
-  if(!worker){worker=new Worker('subworker.js?v=11',{type:'module'});
+  if(!worker){worker=new Worker('subworker.js?v=13',{type:'module'});
     worker.onmessage=e=>{const d=e.data;if(d.type==='load')wait?.progress(d.pct);else if(wait){const w=wait;wait=null;d.type==='text'?w.ok(d):w.no(Error(d.message))}};
     worker.onerror=e=>{const w=wait;wait=null;worker=null;w?.no(Error(e.message||'The subtitle maker did not start'))}}
   return new Promise((ok,no)=>{wait={ok,no,progress};worker.postMessage(msg,move)})}
@@ -75,7 +76,7 @@ async function pump(){
     let end=Math.min(D,a+PIECE);const pcm=await sound(t,a,end,D);let p=0;for(let i=0;i<pcm.length;i+=7)p+=pcm[i]**2;
     let got=[];
     if(Math.sqrt(p/(pcm.length/7))>.002){
-      const r=await ask({audio:pcm,language:lang(t).toLowerCase(),model},[pcm.buffer],pct=>{if(me===token)say(`Getting the speech model ready, ${pct}%`)});
+      const r=await ask({audio:pcm,language:'english',model},[pcm.buffer],pct=>{if(me===token)say(`Getting the speech model ready, ${pct}%`)});
       got=r.chunks.map(c=>({a:a+(c.timestamp[0]||0),b:a+(c.timestamp[1]??PIECE),x:tidy(c.text)}));
       const l=got[got.length-1];if(got.length>1&&end<D&&l.a-a>8&&l.b>=end-1){got.pop();end=l.a}}   /* last line may be cut off: hear it again next time */
     if(me===token){
@@ -88,10 +89,11 @@ async function pump(){
 /* ---------- Showing them ---------- */
 function draw(){
   const box=$('subLines'),t=track;active=-1;if(!t)return;
-  $('subLang').hidden=ready;$('subLang').value=lang(t);
+  $('subLang').hidden=ready||english||rough;$('subLang').value=lang(t);
   if(cues.length){box.replaceChildren(...cues.map(c=>h('button',{cls:'sl',dir:'auto',onclick:()=>{au.currentTime=c.a+.01;held=0}},c.x)));tick();return}
   const words=(...k)=>box.replaceChildren(h('div',{cls:'sp'},...k));
   if(mode()!=='audio')words(h('p',{},'Subtitles need this site’s own player. This recording is playing in Google’s box.'));
+  else if(rough)words(h('p',{},'The subtitles made for this one have too many wrong words to show yet.'));
   else if(!canWrite(t))words(h('p',{},`No subtitles are ready for this one. Your device can write them for English talks, but not yet for ${lang(t)}. If this is an English talk, choose English above.`));
   else if(failed)words(h('p',{},`Subtitles stopped: ${failed}`),h('button',{cls:'btn',onclick:restart},'Try again'));
   else if(!agreed)words(h('p',{},`No subtitles are ready for this one. Your device can write them as you listen. It downloads a speech model once (about 80 MB).`),h('button',{cls:'btn',onclick:()=>{agreed=true;setPref('subsAuto',true);draw();pump()}},'Write subtitles'));
